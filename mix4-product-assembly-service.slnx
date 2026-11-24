@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/tests/">
+    <Project Path="tests/Domain.Tests/Domain.Tests.csproj" />
+    <Project Path="tests/Features.Tests/Features.Tests.csproj" />
+  </Folder>
+  <Project Path="Domain/Domain.csproj" />
+  <Project Path="mix4-product-assembly-service.csproj" />
+</Solution>

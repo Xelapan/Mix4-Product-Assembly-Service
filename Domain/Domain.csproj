@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>mix4_product_assembly_service.Domain</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Domain.Tests" />
+    <InternalsVisibleTo Include="mix4-product-assembly-service" />
+    <InternalsVisibleTo Include="Features.Tests" />
+  </ItemGroup>
+
+</Project>

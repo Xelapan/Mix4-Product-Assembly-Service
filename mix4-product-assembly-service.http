@@ -1,0 +1,6 @@
+@mix4_product_assembly_service_HostAddress = http://localhost:5296
+
+GET {{mix4_product_assembly_service_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
