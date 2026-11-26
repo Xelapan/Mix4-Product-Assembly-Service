@@ -13,8 +13,7 @@ public static class FormateadorTicket
     private const int AnchoEtiqueta = 8;
     private const int AnchoCantidad = 6;
     private const string EncabezadoPorDefecto = "MIX 4";
-    private const string MarcaBorrador = "*** BORRADOR - SIN APLICAR ***";
-    private const string MarcaEnRevision = "*** EN REVISION - SIN APLICAR ***";
+    private const string MarcaCompletado = "*** COMPLETADO - SIN APLICAR ***";
 
     public static IReadOnlyList<string> Formatear(DetalleEnsamblePosDto detalle, int ancho, IReadOnlyList<string>? encabezado = null)
     {
@@ -22,7 +21,7 @@ public static class FormateadorTicket
         var doble = new string('=', ancho);
         var simple = new string('-', ancho);
         var sinAplicar = detalle.Estado != nameof(EstadoEnsamblePos.Aplicado);
-        var marca = detalle.Estado == nameof(EstadoEnsamblePos.EnRevision) ? MarcaEnRevision : MarcaBorrador;
+        var marca = MarcaCompletado;
 
         lineas.Add(doble);
         foreach (var titulo in encabezado is { Count: > 0 } ? encabezado : [EncabezadoPorDefecto])

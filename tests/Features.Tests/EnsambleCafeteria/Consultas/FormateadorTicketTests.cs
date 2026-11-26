@@ -232,11 +232,11 @@ public class FormateadorTicketTests
     };
 
     [Fact]
-    public void Un_borrador_lleva_la_marca_de_borrador_sin_aplicar()
+    public void Un_completado_lleva_la_marca_de_sin_aplicar_y_no_muestra_movimientos_ni_fecha_aplicado()
     {
-        var lineas = FormateadorTicket.Formatear(Borrador(), 40);
+        var lineas = FormateadorTicket.Formatear(Borrador() with { Estado = "Completado" }, 40);
 
-        lineas.ShouldContain(l => l.Trim() == "*** BORRADOR - SIN APLICAR ***");
+        lineas.ShouldContain(l => l.Trim() == "*** COMPLETADO - SIN APLICAR ***");
         var todo = string.Join('\n', lineas);
         todo.ShouldContain("ENSAMBLE POS  No. 1052");
         todo.ShouldContain("Pollo a la Plancha");
@@ -246,12 +246,11 @@ public class FormateadorTicketTests
     }
 
     [Fact]
-    public void Un_ensamble_en_revision_lleva_la_marca_de_en_revision_y_no_la_de_borrador()
+    public void Un_ensamble_completado_lleva_la_marca_de_completado_sin_aplicar()
     {
-        var lineas = FormateadorTicket.Formatear(Borrador() with { Estado = "EnRevision" }, 40);
+        var lineas = FormateadorTicket.Formatear(Borrador() with { Estado = "Completado" }, 40);
 
-        lineas.ShouldContain(l => l.Trim() == "*** EN REVISION - SIN APLICAR ***");
-        lineas.ShouldNotContain(l => l.Contains("BORRADOR"));
+        lineas.ShouldContain(l => l.Trim() == "*** COMPLETADO - SIN APLICAR ***");
         lineas.ShouldAllBe(l => l.Length <= 40);
     }
 

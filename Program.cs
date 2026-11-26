@@ -6,7 +6,6 @@ using mix4_product_assembly_service.Common.Discovery;
 using mix4_product_assembly_service.Common.Exceptions;
 using mix4_product_assembly_service.Common.Security;
 using mix4_product_assembly_service.Common.Time;
-using mix4_product_assembly_service.Features.EnsambleCafeteria.AutoAplicarEnsamblesPos;
 using mix4_product_assembly_service.Features.EnsambleCafeteria.Comun;
 using mix4_product_assembly_service.Infrastructure.Persistence;
 
@@ -21,9 +20,6 @@ builder.Services.AddScoped<ConfiguracionEntidades>();
 builder.Services.AddScoped<IUsuarioActual, UsuarioActual>();
 builder.Services.AddScoped<IAutorizacionCafeteria, AutorizacionCafeteria>();
 builder.Services.AddScoped<AplicadorEnsamble>();
-builder.Services.AddOpcionesAutoAplicacion(builder.Configuration);
-builder.Services.AddSingleton<AutoAplicacionWorker>();
-builder.Services.AddHostedService(sp => sp.GetRequiredService<AutoAplicacionWorker>());
 
 builder.Services.AddVerticalSlices(builder.Configuration);
 

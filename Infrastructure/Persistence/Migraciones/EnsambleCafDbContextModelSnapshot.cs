@@ -53,6 +53,13 @@ namespace mix4_product_assembly_service.Infrastructure.Persistence.Migraciones
                         .HasDefaultValue((byte)0)
                         .HasColumnName("Estado");
 
+                    b.Property<byte>("EstadoRevision")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint")
+                        .HasDefaultValue((byte)0)
+                        .HasColumnName("EstadoRevision");
+
                     b.Property<DateTime>("Fecha")
                         .HasColumnType("datetime")
                         .HasColumnName("Fecha");
@@ -60,6 +67,10 @@ namespace mix4_product_assembly_service.Infrastructure.Persistence.Migraciones
                     b.Property<DateTime?>("FechaAplicado")
                         .HasColumnType("datetime")
                         .HasColumnName("FechaAplicado");
+
+                    b.Property<DateTime?>("FechaCompletado")
+                        .HasColumnType("datetime")
+                        .HasColumnName("FechaCompletado");
 
                     b.Property<DateTime?>("FechaEnvio")
                         .HasColumnType("datetime")
@@ -112,9 +123,21 @@ namespace mix4_product_assembly_service.Infrastructure.Persistence.Migraciones
                         .HasColumnType("varchar(36)")
                         .HasColumnName("IdUsuario");
 
+                    b.Property<string>("IdUsuarioAplico")
+                        .HasMaxLength(36)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(36)")
+                        .HasColumnName("IdUsuarioAplico");
+
                     b.Property<int?>("IdUsuarioBajaMix4")
                         .HasColumnType("int")
                         .HasColumnName("IdUsuarioBajaMix4");
+
+                    b.Property<string>("IdUsuarioCompletado")
+                        .HasMaxLength(36)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(36)")
+                        .HasColumnName("IdUsuarioCompletado");
 
                     b.Property<string>("IdUsuarioEnvio")
                         .HasMaxLength(36)
@@ -125,6 +148,14 @@ namespace mix4_product_assembly_service.Infrastructure.Persistence.Migraciones
                     b.Property<int?>("IdUsuarioMix4")
                         .HasColumnType("int")
                         .HasColumnName("IdUsuarioMix4");
+
+                    b.Property<int?>("IdUsuarioMix4Aplico")
+                        .HasColumnType("int")
+                        .HasColumnName("IdUsuarioMix4Aplico");
+
+                    b.Property<int?>("IdUsuarioMix4Completado")
+                        .HasColumnType("int")
+                        .HasColumnName("IdUsuarioMix4Completado");
 
                     b.Property<int?>("IdUsuarioMix4Envio")
                         .HasColumnType("int")
@@ -156,7 +187,14 @@ namespace mix4_product_assembly_service.Infrastructure.Persistence.Migraciones
                         .HasColumnType("varchar(500)")
                         .HasColumnName("Observaciones");
 
+                    b.Property<byte?>("TipoMotivoRevision")
+                        .HasColumnType("tinyint")
+                        .HasColumnName("TipoMotivoRevision");
+
                     b.HasKey("IdEnsamblePos");
+
+                    b.HasIndex("Estado", "EstadoRevision")
+                        .HasDatabaseName("IX_Pro_EnsambleCaf_Estado_EstadoRevision");
 
                     b.HasIndex("Estado", "FechaProximoIntento")
                         .HasDatabaseName("IX_Pro_EnsambleCaf_Estado_FechaProximoIntento");

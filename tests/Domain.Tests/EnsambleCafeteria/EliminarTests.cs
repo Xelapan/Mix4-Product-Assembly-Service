@@ -130,6 +130,6 @@ public class EliminarTests
         doc.Eliminar(FechaBaja, 3096);
 
         Should.Throw<ReglaNegocioException>(() =>
-            doc.Aplicar(calculo, new MovimientosAplicados(1, 2, 3, 4, 5, 6), FechaBaja.AddHours(1), idResponsable: 98001, idUsuarioRevision: Usuarios.Revisor));
+            doc.Aplicar(calculo, new MovimientosAplicados(1, 2, 3, 4, 5, 6), FechaBaja.AddHours(1), idResponsable: 98001, idUsuarioAplico: UsuarioFijo));
     }
 }

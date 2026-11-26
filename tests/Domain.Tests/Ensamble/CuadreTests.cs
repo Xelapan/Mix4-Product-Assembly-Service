@@ -18,7 +18,7 @@ public class CuadreTests
         cuadre.TotalMateriasPrimas.Valor.ShouldBe(90.27025m);
         cuadre.TotalFormulado.Valor.ShouldBe(90.27024m);
         cuadre.Diferencia.Valor.ShouldBe(0.00001m);
-        cuadre.Tolerancia.Valor.ShouldBe(0.00006m);
+        cuadre.Tolerancia.Valor.ShouldBe(0.00020m);
         cuadre.NumeroItemsFormulados.ShouldBe(6);
         cuadre.Cuadra.ShouldBeTrue();
     }
@@ -32,7 +32,7 @@ public class CuadreTests
         cuadre.TotalMateriasPrimas.Valor.ShouldBe(87.20401m);
         cuadre.TotalFormulado.Valor.ShouldBe(87.20404m);   // cifra derivada de las fórmulas del 1053
         cuadre.Diferencia.Valor.ShouldBe(0.00003m);
-        cuadre.Tolerancia.Valor.ShouldBe(0.00013m);
+        cuadre.Tolerancia.Valor.ShouldBe(0.00030m);
         cuadre.NumeroItemsFormulados.ShouldBe(13);
         cuadre.Cuadra.ShouldBeTrue();
     }
@@ -59,17 +59,61 @@ public class CuadreTests
     [Fact]
     public void Calculadora_marca_no_aplicable_si_el_costo_formulado_no_cuadra()
     {
-        // 7 unidades con fórmula de 1.00000: costo unitario 0.14286 → monto 1.00002; MP 1.00000.
+        // Dos ítems con el mismo insumo (id 80031) pero costos distintos: Consolidar toma el primer costo (1.00000)
+        // → MP 2.00000 contra Formulado 3.00000; diferencia 1.00000 > tolerancia 0.00002.
         var r = CalculadoraEnsamble.Calcular(1, new EntradaCalculo(
-            [Item(80030, 7)],
-            new Dictionary<int, FormulacionArticulo> { [80030] = Formula(Insumo(80031, "insumo", 1.00000m, 1.00000m)) },
-            new Dictionary<int, ArticuloCatalogo> { [80030] = Articulo(80030, "Plato") },
+            [Item(80030, 1), Item(80032, 1)],
+            new Dictionary<int, FormulacionArticulo>
+            {
+                [80030] = Formula(Insumo(80031, "insumo", 1.00000m, 1.00000m)),
+                [80032] = Formula(Insumo(80031, "insumo", 1.00000m, 2.00000m)),
+            },
+            new Dictionary<int, ArticuloCatalogo>
+            {
+                [80030] = Articulo(80030, "Plato A"),
+                [80032] = Articulo(80032, "Plato B"),
+            },
             Existencias((80031, 5.00000m))));
 
         r.Cuadre.ShouldNotBeNull().Cuadra.ShouldBeFalse();
         r.Faltantes.ShouldBeEmpty();
         r.EsAplicable.ShouldBeFalse();
         r.Motivos.ShouldBe(["el costo formulado no cuadra con las materias primas"]);
+    }
+
+    [Theory]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(7)]
+    [InlineData(10)]
+    [InlineData(50)]
+    [InlineData(100)]
+    public void Item_con_cantidad_multiple_cuadra_pese_al_redondeo_del_costo_unitario(decimal cantidad)
+    {
+        var r = CalculadoraEnsamble.Calcular(1, new EntradaCalculo(
+            [Item(80035, cantidad)],
+            new Dictionary<int, FormulacionArticulo> { [80035] = Formula(Insumo(80036, "insumo", 1.00000m, 1.00000m)) },
+            new Dictionary<int, ArticuloCatalogo> { [80035] = Articulo(80035, "Plato") },
+            Existencias((80036, 5.00000m))));
+
+        r.Cuadre.ShouldNotBeNull().Cuadra.ShouldBeTrue();
+        r.EsAplicable.ShouldBeTrue();
+        r.Motivos.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Item_de_seis_unidades_con_insumo_monto_tres_cienmilesimos_cuadra_con_nueva_tolerancia()
+    {
+        var r = CalculadoraEnsamble.Calcular(1, new EntradaCalculo(
+            [Item(80037, 6)],
+            new Dictionary<int, FormulacionArticulo> { [80037] = Formula(Insumo(80038, "insumo", 0.00001m, 3.00000m)) },
+            new Dictionary<int, ArticuloCatalogo> { [80037] = Articulo(80037, "Plato") },
+            Existencias((80038, 5.00000m))));
+
+        r.Cuadre.ShouldNotBeNull().Cuadra.ShouldBeTrue();
+        r.EsAplicable.ShouldBeTrue();
+        r.Motivos.ShouldBeEmpty();
     }
 
     [Fact]

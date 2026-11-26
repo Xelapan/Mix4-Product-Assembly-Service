@@ -33,7 +33,8 @@ public sealed record ListarEnsamblesPosQuery(
     string TipoFecha = ListarEnsamblesPosQuery.TipoFechaCreacion,
     string? Responsable = null,
     string? OrdenarPor = null,
-    string? Direccion = null) : IQuery<ListadoEnsamblesPosDto>
+    string? Direccion = null,
+    string? EstadoRevision = null) : IQuery<ListadoEnsamblesPosDto>
 {
     public static readonly string[] CamposOrden =
     [

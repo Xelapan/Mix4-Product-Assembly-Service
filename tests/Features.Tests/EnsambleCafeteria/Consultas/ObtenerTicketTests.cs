@@ -63,19 +63,27 @@ public class ObtenerTicketTests(ConsultasFixture fixture)
     }
 
     [Fact]
-    public async Task Ticket_de_un_borrador_se_imprime_con_la_marca_de_borrador()
+    public async Task Ticket_de_un_borrador_responde_422_porque_solo_se_imprimen_completados_o_aplicados()
     {
         using var client = fixture.Cliente(TokenPruebas.GenerarTokenUsuarioA());
 
         var respuesta = await client.GetAsync($"/api/ensambles/pos/{E.Id1057}/ticket");
 
-        var texto = await respuesta.Content.ReadAsStringAsync();
-        respuesta.StatusCode.ShouldBe(HttpStatusCode.OK, texto);
-        var lineas = JsonDocument.Parse(texto).RootElement.GetProperty("lineas")
-            .EnumerateArray().Select(l => l.GetString()!).ToList();
-        lineas.ShouldAllBe(l => l.Length <= 40);
-        lineas.ShouldContain(l => l.Trim() == "*** BORRADOR - SIN APLICAR ***");
-        string.Join('\n', lineas).ShouldContain($"ENSAMBLE POS  No. {E.Id1057}");
+        respuesta.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity, await respuesta.Content.ReadAsStringAsync());
+        var json = JsonDocument.Parse(await respuesta.Content.ReadAsStringAsync()).RootElement;
+        json.GetProperty("detail").GetString().ShouldBe("Solo se pueden imprimir ensambles completados o aplicados.");
+    }
+
+    [Fact]
+    public async Task Ticket_sin_responsable_responde_422()
+    {
+        using var client = fixture.Cliente(TokenPruebas.GenerarTokenUsuarioA());
+
+        var respuesta = await client.GetAsync($"/api/ensambles/pos/{E.Id1048}/ticket");
+
+        respuesta.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity, await respuesta.Content.ReadAsStringAsync());
+        var json = JsonDocument.Parse(await respuesta.Content.ReadAsStringAsync()).RootElement;
+        json.GetProperty("detail").GetString().ShouldBe("Solo se pueden imprimir ensambles con responsable asignado.");
     }
 
     [Fact]

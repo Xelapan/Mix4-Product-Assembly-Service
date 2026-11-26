@@ -91,47 +91,46 @@ internal static class ConsultasAplicar
 
     /// <summary>Datos de revisión del ensamble tal como quedaron en <c>Pro_EnsambleCaf</c>.</summary>
     public sealed record RevisionFila(
-        byte Estado, string? IdUsuarioEnvio, int? IdUsuarioMix4Envio, DateTime? FechaEnvio, string? IdUsuarioRevision,
-        int? IdUsuarioMix4Revision, DateTime? FechaRevision, string? MotivoRechazo, bool AplicadoAutomatico,
-        DateTime? FechaProximoIntento);
+        byte Estado, byte EstadoRevision, byte? TipoMotivoRevision, string? IdUsuarioAplico, int? IdUsuarioMix4Aplico,
+        string? IdUsuarioCompletado, DateTime? FechaCompletado, string? IdUsuarioRevision, int? IdUsuarioMix4Revision,
+        DateTime? FechaRevision, string? MotivoRechazo);
 
     public static async Task<RevisionFila> RevisionAsync(string cs, int idEnsamblePos)
     {
         await using var conn = new SqlConnection(cs);
         await conn.OpenAsync();
         await using var cmd = new SqlCommand("""
-            SELECT Estado, IdUsuarioEnvio, IdUsuarioMix4Envio, FechaEnvio, IdUsuarioRevision, IdUsuarioMix4Revision,
-                   FechaRevision, MotivoRechazo, AplicadoAutomatico, FechaProximoIntento
+            SELECT Estado, EstadoRevision, TipoMotivoRevision, IdUsuarioAplico, IdUsuarioMix4Aplico,
+                   IdUsuarioCompletado, FechaCompletado, IdUsuarioRevision, IdUsuarioMix4Revision,
+                   FechaRevision, MotivoRechazo
             FROM dbo.Pro_EnsambleCaf WHERE IdDocumento = @id;
             """, conn);
         cmd.Parameters.AddWithValue("@id", idEnsamblePos);
 
         await using var r = await cmd.ExecuteReaderAsync();
         await r.ReadAsync();
-        return new RevisionFila(r.GetByte(0),
-            r.IsDBNull(1) ? null : r.GetString(1), r.IsDBNull(2) ? null : r.GetInt32(2), r.IsDBNull(3) ? null : r.GetDateTime(3),
-            r.IsDBNull(4) ? null : r.GetString(4), r.IsDBNull(5) ? null : r.GetInt32(5), r.IsDBNull(6) ? null : r.GetDateTime(6),
-            r.IsDBNull(7) ? null : r.GetString(7), r.GetBoolean(8), r.IsDBNull(9) ? null : r.GetDateTime(9));
+        return new RevisionFila(r.GetByte(0), r.GetByte(1),
+            r.IsDBNull(2) ? null : r.GetByte(2),
+            r.IsDBNull(3) ? null : r.GetString(3), r.IsDBNull(4) ? null : r.GetInt32(4),
+            r.IsDBNull(5) ? null : r.GetString(5), r.IsDBNull(6) ? null : r.GetDateTime(6),
+            r.IsDBNull(7) ? null : r.GetString(7), r.IsDBNull(8) ? null : r.GetInt32(8),
+            r.IsDBNull(9) ? null : r.GetDateTime(9), r.IsDBNull(10) ? null : r.GetString(10));
     }
 
-    /// <summary>
-    /// Deja el borrador En revisión por SQL, como si la cafetería ya lo hubiera enviado: sirve para probar a quien revisa sin
-    /// depender de quién creó el ensamble ni de la hora.
-    /// </summary>
-    public static async Task PonerEnRevisionAsync(
-        string cs, int idEnsamblePos, DateTime fechaEnvio, DateTime proximoIntento, string idUsuarioEnvio = TokenPruebas.UsuarioAId)
+    public static async Task PonerAplicadoPendienteAsync(
+        string cs, int idEnsamblePos, DateTime fechaAplicado, string idUsuarioAplico = TokenPruebas.UsuarioAId)
     {
         await using var conn = new SqlConnection(cs);
         await conn.OpenAsync();
         await using var cmd = new SqlCommand("""
             UPDATE dbo.Pro_EnsambleCaf
-            SET Estado = 2, IdResponsable = ISNULL(IdResponsable, 98001), IdUsuarioEnvio = @u, FechaEnvio = @e, FechaProximoIntento = @p
+            SET Estado = 1, EstadoRevision = 0, IdResponsable = ISNULL(IdResponsable, 98001),
+                IdUsuarioAplico = @u, FechaAplicado = @f
             WHERE IdDocumento = @id;
             """, conn);
         cmd.Parameters.AddWithValue("@id", idEnsamblePos);
-        cmd.Parameters.AddWithValue("@u", idUsuarioEnvio);
-        cmd.Parameters.AddWithValue("@e", fechaEnvio);
-        cmd.Parameters.AddWithValue("@p", proximoIntento);
+        cmd.Parameters.AddWithValue("@u", idUsuarioAplico);
+        cmd.Parameters.AddWithValue("@f", fechaAplicado);
         await cmd.ExecuteNonQueryAsync();
     }
 

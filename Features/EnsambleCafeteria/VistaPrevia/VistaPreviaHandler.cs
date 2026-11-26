@@ -26,11 +26,11 @@ public class VistaPreviaHandler(
 
     public async Task<VistaPreviaDto> Handle(VistaPreviaQuery request, CancellationToken ct)
     {
-        var (idBodega, enRevision) = await ValidarEnsamblePosAsync(request.IdEnsamblePos, request.ParaRevision, ct);
+        var (idBodega, bloqueado) = await ValidarEnsamblePosAsync(request.IdEnsamblePos, ct);
 
-        // Un ensamble en revisión ya no se captura: se calcula sobre lo guardado y se ignora lo que mande el cliente.
-        var renglonEnCaptura = enRevision ? null : request.Renglon;
-        var idRenglonEditado = enRevision ? null : request.IdRenglonEditado;
+        // Un ensamble completado ya no se captura: se calcula sobre lo guardado para ver existencias y se ignora lo que mande el cliente.
+        var renglonEnCaptura = bloqueado ? null : request.Renglon;
+        var idRenglonEditado = bloqueado ? null : request.IdRenglonEditado;
 
         var guardados = await LeerRenglonesGuardadosAsync(request.IdEnsamblePos, ct);
         if (idRenglonEditado is { } idEditado && guardados.All(r => r.IdRenglon != idEditado))
@@ -68,22 +68,14 @@ public class VistaPreviaHandler(
         return VistaPreviaDto.Desde(vista, unidades);
     }
 
-    /// <summary>
-    /// Ensamble existente, de una bodega del usuario (404 si no) y sin aplicar (422 si está aplicado). Indica si está en
-    /// revisión.
-    /// </summary>
-    private async Task<(int IdBodega, bool EnRevision)> ValidarEnsamblePosAsync(int idEnsamblePos, bool paraRevision, CancellationToken ct)
+    private async Task<(int IdBodega, bool Bloqueado)> ValidarEnsamblePosAsync(int idEnsamblePos, CancellationToken ct)
     {
-        // El revisor la pide por su propio camino: rol, destino asignado y En revisión; no necesita la bodega de origen.
-        if (paraRevision)
-            return (await autorizacion.ValidarEnsamblePosParaRevisionAsync(idEnsamblePos, ct), true);
-
         var (idBodega, estado) = await autorizacion.ValidarEnsamblePosAsync(idEnsamblePos, ct);
 
         if (estado == EstadoEnsamblePos.Aplicado)
             throw new ReglaNegocioException("La vista previa solo está disponible para ensambles sin aplicar.");
 
-        return (idBodega, estado == EstadoEnsamblePos.EnRevision);
+        return (idBodega, estado == EstadoEnsamblePos.Completado);
     }
 
     private async Task<List<RenglonGuardado>> LeerRenglonesGuardadosAsync(int idEnsamblePos, CancellationToken ct)

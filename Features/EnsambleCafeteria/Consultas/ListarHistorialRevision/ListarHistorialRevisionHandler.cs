@@ -13,8 +13,8 @@ using mix4_product_assembly_service.Infrastructure.Persistence;
 namespace mix4_product_assembly_service.Features.EnsambleCafeteria.Consultas.ListarHistorialRevision;
 
 /// <summary>
-/// Listado paginado del historial de revisión para el revisor de destino (solo lectura, <c>AsNoTracking</c>):
-/// ensambles aplicados (validados manualmente o auto-aplicados) y rechazados (borradores con <c>FechaRevision != null</c>).
+/// Listado paginado del historial por destino (solo lectura, <c>AsNoTracking</c>):
+/// ensambles en estado <c>Completado</c> o <c>Aplicado</c> de los destinos asignados al usuario.
 /// </summary>
 public class ListarHistorialRevisionHandler(
     EnsambleCafDbContext db,
@@ -72,21 +72,11 @@ public class ListarHistorialRevisionHandler(
         var query = db.EnsamblesPos
             .AsNoTracking()
             .Where(d => d.Destino != null && destinosFiltro.Contains(d.Destino))
-            .Where(d => d.Estado == EstadoEnsamblePos.Aplicado
-                        || (d.Estado == EstadoEnsamblePos.Borrador && d.FechaRevision != null));
+            .Where(d => d.Estado == EstadoEnsamblePos.Aplicado || d.Estado == EstadoEnsamblePos.Completado);
 
-        query = tipoFecha switch
-        {
-            ListarHistorialRevisionQuery.TipoFechaCreacion =>
-                query.Where(d => d.Fecha >= inicio && d.Fecha < finExclusivo),
-            ListarHistorialRevisionQuery.TipoFechaEnvio =>
-                query.Where(d => d.FechaEnvio >= inicio && d.FechaEnvio < finExclusivo),
-            ListarHistorialRevisionQuery.TipoFechaAplicacion =>
-                query.Where(d => d.FechaAplicado >= inicio && d.FechaAplicado < finExclusivo),
-            _ =>
-                query.Where(d => (d.FechaRevision ?? d.FechaAplicado) >= inicio
-                                 && (d.FechaRevision ?? d.FechaAplicado) < finExclusivo)
-        };
+        query = tipoFecha == ListarHistorialRevisionQuery.TipoFechaAplicacion
+            ? query.Where(d => d.FechaAplicado >= inicio && d.FechaAplicado < finExclusivo)
+            : query.Where(d => d.Fecha >= inicio && d.Fecha < finExclusivo);
 
         if (request.Bodegas is { Length: > 0 } bodegas)
         {
@@ -104,18 +94,9 @@ public class ListarHistorialRevisionHandler(
 
         if (!string.IsNullOrEmpty(request.Estado))
         {
-            if (string.Equals(request.Estado, "Aplicado", StringComparison.OrdinalIgnoreCase))
-            {
-                query = query.Where(d => d.Estado == EstadoEnsamblePos.Aplicado);
-            }
-            else
-            {
-                query = query.Where(d => d.Estado == EstadoEnsamblePos.Borrador && d.FechaRevision != null);
-            }
+            var estado = Enum.Parse<EstadoEnsamblePos>(request.Estado, ignoreCase: true);
+            query = query.Where(d => d.Estado == estado);
         }
-
-        if (request.AplicadoAutomatico is { } aplicadoAuto)
-            query = query.Where(d => d.AplicadoAutomatico == aplicadoAuto);
 
         if (request.IdEnsamblePos is { } idEnsamblePos)
             query = query.Where(d => d.IdEnsamblePos == idEnsamblePos);
@@ -150,18 +131,6 @@ public class ListarHistorialRevisionHandler(
                 u.UserId.ToString().ToLower() == d.IdUsuario && EF.Functions.Like(u.UserName, patron, "\\")));
         }
 
-        if (!string.IsNullOrWhiteSpace(request.UsuarioRevision))
-        {
-            var limpio = request.UsuarioRevision.Trim();
-            var coincideSistema = NombresConsulta.NombreSistema.Contains(limpio, StringComparison.OrdinalIgnoreCase);
-            var patron = $"%{EscaparComodinesLike(limpio)}%";
-            query = coincideSistema
-                ? query.Where(d => d.AplicadoAutomatico || (d.IdUsuarioRevision != null && db.UsuariosMix3.Any(u =>
-                    u.UserId.ToString().ToLower() == d.IdUsuarioRevision && EF.Functions.Like(u.UserName, patron, "\\"))))
-                : query.Where(d => !d.AplicadoAutomatico && d.IdUsuarioRevision != null && db.UsuariosMix3.Any(u =>
-                    u.UserId.ToString().ToLower() == d.IdUsuarioRevision && EF.Functions.Like(u.UserName, patron, "\\")));
-        }
-
         if (!string.IsNullOrWhiteSpace(request.Responsable))
         {
             var patron = $"%{EscaparComodinesLike(request.Responsable.Trim())}%";
@@ -175,14 +144,11 @@ public class ListarHistorialRevisionHandler(
             IdBodega = d.IdBodega,
             Fecha = d.Fecha,
             FechaAplicado = d.FechaAplicado,
+            FechaCompletado = d.FechaCompletado,
             IdUsuario = d.IdUsuario,
             IdUsuarioMix4 = d.IdUsuarioMix4,
-            IdUsuarioEnvio = d.IdUsuarioEnvio,
-            FechaEnvio = d.FechaEnvio,
-            IdUsuarioRevision = d.IdUsuarioRevision,
-            FechaRevision = d.FechaRevision,
-            MotivoRechazo = d.MotivoRechazo,
-            AplicadoAutomatico = d.AplicadoAutomatico,
+            IdUsuarioAplico = d.IdUsuarioAplico,
+            IdUsuarioCompletado = d.IdUsuarioCompletado,
             Estado = d.Estado,
             Motivo = d.Motivo,
             Destino = d.Destino,
@@ -211,7 +177,7 @@ public class ListarHistorialRevisionHandler(
         var total = await filas.CountAsync(ct);
         var resumen = await ResumirAsync(filas, ct);
         var campo = request.OrdenarPor?.ToLowerInvariant();
-        var pagina = campo is "bodega" or "usuario" or "usuarioenvio" or "usuariorevision" or "responsable" or "motivo" or "destino"
+        var pagina = campo is "bodega" or "usuario" or "usuarioaplico" or "responsable" or "motivo" or "destino"
             ? await PaginaOrdenadaPorNombreAsync(filas, campo, request, ct)
             : await Ordenar(filas, campo, request.Descendente, tipoFecha)
                 .Skip((request.Pagina - 1) * request.Tamano)
@@ -232,15 +198,12 @@ public class ListarHistorialRevisionHandler(
         Bodega = f.Bodega,
         Fecha = f.Fecha,
         FechaAplicado = f.FechaAplicado,
+        FechaCompletado = f.FechaCompletado,
         IdUsuarioMix3 = f.IdUsuario,
         IdUsuarioMix4 = f.IdUsuarioMix4,
         Usuario = f.Usuario,
-        UsuarioEnvio = f.UsuarioEnvio,
-        FechaEnvio = f.FechaEnvio,
-        UsuarioRevision = f.UsuarioRevision,
-        FechaRevision = f.FechaRevision,
-        MotivoRechazo = f.MotivoRechazo,
-        AplicadoAutomatico = f.AplicadoAutomatico,
+        UsuarioAplico = f.UsuarioAplico,
+        UsuarioCompletado = f.UsuarioCompletado,
         IdMotivo = f.Motivo is null ? null : (int)f.Motivo.Valor,
         Motivo = f.MotivoNombre,
         IdDestino = f.Destino is null ? null : f.Destino.IdEntidad,
@@ -262,21 +225,11 @@ public class ListarHistorialRevisionHandler(
     {
         IOrderedQueryable<HistorialRevisionFila> o = campo switch
         {
-            null => tipoFecha switch
-            {
-                ListarHistorialRevisionQuery.TipoFechaCreacion => filas.OrderByDescending(f => f.Fecha),
-                ListarHistorialRevisionQuery.TipoFechaEnvio => filas.OrderBy(f => f.FechaEnvio == null).ThenByDescending(f => f.FechaEnvio),
-                ListarHistorialRevisionQuery.TipoFechaAplicacion => filas.OrderBy(f => f.FechaAplicado == null).ThenByDescending(f => f.FechaAplicado),
-                _ => filas.OrderBy(f => (f.FechaRevision ?? f.FechaAplicado) == null).ThenByDescending(f => f.FechaRevision ?? f.FechaAplicado)
-            },
+            null => tipoFecha == ListarHistorialRevisionQuery.TipoFechaAplicacion
+                ? filas.OrderBy(f => f.FechaAplicado == null).ThenByDescending(f => f.FechaAplicado)
+                : filas.OrderByDescending(f => f.Fecha),
             "idensamblepos" => desc ? filas.OrderByDescending(f => f.IdEnsamblePos) : filas.OrderBy(f => f.IdEnsamblePos),
             "fecha" => desc ? filas.OrderByDescending(f => f.Fecha) : filas.OrderBy(f => f.Fecha),
-            "fechaenvio" => desc
-                ? filas.OrderBy(f => f.FechaEnvio == null).ThenByDescending(f => f.FechaEnvio)
-                : filas.OrderBy(f => f.FechaEnvio == null).ThenBy(f => f.FechaEnvio),
-            "fecharevision" => desc
-                ? filas.OrderBy(f => f.FechaRevision == null).ThenByDescending(f => f.FechaRevision)
-                : filas.OrderBy(f => f.FechaRevision == null).ThenBy(f => f.FechaRevision),
             "fechaaplicado" => desc
                 ? filas.OrderBy(f => f.FechaAplicado == null).ThenByDescending(f => f.FechaAplicado)
                 : filas.OrderBy(f => f.FechaAplicado == null).ThenBy(f => f.FechaAplicado),
@@ -284,9 +237,6 @@ public class ListarHistorialRevisionHandler(
             "costo" => desc
                 ? filas.OrderBy(f => f.Costo == null).ThenByDescending(f => f.Costo)
                 : filas.OrderBy(f => f.Costo == null).ThenBy(f => f.Costo),
-            "aplicadoautomatico" => desc
-                ? filas.OrderByDescending(f => f.AplicadoAutomatico)
-                : filas.OrderBy(f => f.AplicadoAutomatico),
             _ => desc ? filas.OrderByDescending(f => f.Estado) : filas.OrderBy(f => f.Estado)
         };
         return o.ThenByDescending(f => f.IdEnsamblePos);
@@ -298,8 +248,8 @@ public class ListarHistorialRevisionHandler(
         var claves = await filas
             .Select(f => new
             {
-                f.IdEnsamblePos, f.IdBodega, f.IdUsuario, f.IdUsuarioEnvio,
-                f.IdUsuarioRevision, f.AplicadoAutomatico, f.IdResponsable, f.Motivo, f.Destino
+                f.IdEnsamblePos, f.IdBodega, f.IdUsuario, f.IdUsuarioAplico,
+                f.IdResponsable, f.Motivo, f.Destino
             })
             .ToListAsync(ct);
 
@@ -311,9 +261,9 @@ public class ListarHistorialRevisionHandler(
             ? await NombresConsulta.MotivosAsync(db,
                 claves.Where(c => c.Motivo is not null).Select(c => (int)c.Motivo!.Valor).Distinct().ToList(), ct)
             : [];
-        var usuarios = campo is "usuario" or "usuarioenvio" or "usuariorevision"
+        var usuarios = campo is "usuario" or "usuarioaplico"
             ? await NombresConsulta.UsuariosAsync(db,
-                claves.SelectMany(c => new[] { c.IdUsuario, c.IdUsuarioEnvio, c.IdUsuarioRevision }).OfType<string>(), ct)
+                claves.SelectMany(c => new[] { c.IdUsuario, c.IdUsuarioAplico }).OfType<string>(), ct)
             : [];
         var responsables = campo == "responsable"
             ? await NombresConsulta.ResponsablesAsync(db,
@@ -326,10 +276,7 @@ public class ListarHistorialRevisionHandler(
             "destino" => c.Destino is null ? null : entidades.GetValueOrDefault(((BodegaDestino)c.Destino).IdEntidad),
             "motivo" => c.Motivo is null ? null : motivos.GetValueOrDefault((int)((Motivo)c.Motivo).Valor) ?? ((Motivo)c.Motivo).Nombre,
             "usuario" => NombresConsulta.NombreUsuario(usuarios, (string)c.IdUsuario),
-            "usuarioenvio" => c.IdUsuarioEnvio is null ? null : NombresConsulta.NombreUsuario(usuarios, (string)c.IdUsuarioEnvio),
-            "usuariorevision" => c.IdUsuarioRevision is null
-                ? null
-                : ((bool)c.AplicadoAutomatico ? NombresConsulta.NombreSistema : NombresConsulta.NombreUsuario(usuarios, (string)c.IdUsuarioRevision)),
+            "usuarioaplico" => c.IdUsuarioAplico is null ? null : NombresConsulta.NombreUsuario(usuarios, (string)c.IdUsuarioAplico),
             _ => c.IdResponsable is int r ? responsables.GetValueOrDefault(r) : null
         };
 
@@ -354,26 +301,23 @@ public class ListarHistorialRevisionHandler(
         IQueryable<HistorialRevisionFila> filas, CancellationToken ct)
     {
         var grupos = await filas
-            .GroupBy(f => new { f.Estado, f.AplicadoAutomatico })
+            .GroupBy(f => f.Estado)
             .Select(g => new
             {
-                g.Key.Estado,
-                g.Key.AplicadoAutomatico,
+                Estado = g.Key,
                 Total = g.Count(),
                 Costo = g.Sum(f => f.Costo ?? 0m)
             })
             .ToListAsync(ct);
 
-        var validados = grupos.Where(g => g.Estado == EstadoEnsamblePos.Aplicado && !g.AplicadoAutomatico).Sum(g => g.Total);
-        var autoAplicados = grupos.Where(g => g.Estado == EstadoEnsamblePos.Aplicado && g.AplicadoAutomatico).Sum(g => g.Total);
-        var rechazados = grupos.Where(g => g.Estado == EstadoEnsamblePos.Borrador).Sum(g => g.Total);
+        var completados = grupos.Where(g => g.Estado == EstadoEnsamblePos.Completado).Sum(g => g.Total);
+        var aplicados = grupos.Where(g => g.Estado == EstadoEnsamblePos.Aplicado).Sum(g => g.Total);
         var costoAplicado = grupos.Where(g => g.Estado == EstadoEnsamblePos.Aplicado).Sum(g => g.Costo);
 
         return new ResumenHistorialRevisionDto(
-            TotalAplicados: validados + autoAplicados,
-            TotalValidados: validados,
-            TotalAutoAplicados: autoAplicados,
-            TotalRechazados: rechazados,
+            TotalEnsambles: completados + aplicados,
+            TotalCompletados: completados,
+            TotalAplicados: aplicados,
             CostoAplicado: Redondeo.A5(costoAplicado));
     }
 
@@ -398,7 +342,7 @@ public class ListarHistorialRevisionHandler(
         var motivos = await NombresConsulta.MotivosAsync(db, idsMotivo, ct);
 
         var usuarios = await NombresConsulta.UsuariosAsync(db,
-            pagina.SelectMany(f => new[] { f.IdUsuario, f.IdUsuarioEnvio, f.IdUsuarioRevision }).OfType<string>(), ct);
+            pagina.SelectMany(f => new[] { f.IdUsuario, f.IdUsuarioAplico, f.IdUsuarioCompletado }).OfType<string>(), ct);
 
         var idsResponsable = pagina.Where(f => f.IdResponsable is not null).Select(f => f.IdResponsable!.Value).Distinct().ToList();
         var responsables = await NombresConsulta.ResponsablesAsync(db, idsResponsable, ct);
@@ -411,10 +355,8 @@ public class ListarHistorialRevisionHandler(
                 ? null
                 : motivos.GetValueOrDefault((int)fila.Motivo.Valor) ?? fila.Motivo.Nombre;
             fila.Usuario = NombresConsulta.NombreUsuario(usuarios, fila.IdUsuario);
-            fila.UsuarioEnvio = fila.IdUsuarioEnvio is null ? null : NombresConsulta.NombreUsuario(usuarios, fila.IdUsuarioEnvio);
-            fila.UsuarioRevision = fila.IdUsuarioRevision is null
-                ? null
-                : fila.AplicadoAutomatico ? NombresConsulta.NombreSistema : NombresConsulta.NombreUsuario(usuarios, fila.IdUsuarioRevision);
+            fila.UsuarioAplico = fila.IdUsuarioAplico is null ? null : NombresConsulta.NombreUsuario(usuarios, fila.IdUsuarioAplico);
+            fila.UsuarioCompletado = fila.IdUsuarioCompletado is null ? null : NombresConsulta.NombreUsuario(usuarios, fila.IdUsuarioCompletado);
             fila.ResponsableNombre = fila.IdResponsable is { } idResponsable ? responsables.GetValueOrDefault(idResponsable) : null;
         }
     }

@@ -24,10 +24,8 @@ public class ObtenerDetalleHandler(
 
         if (request.ParaHistorialRevision)
             await autorizacion.ValidarEnsamblePosParaHistorialRevisionAsync(idEnsamblePos, ct);
-        else if (request.ParaRevision)
-            await autorizacion.ValidarEnsamblePosParaRevisionAsync(idEnsamblePos, ct);
         else
-            await autorizacion.ValidarEnsamblePosAsync(idEnsamblePos, ct);
+            await autorizacion.ValidarEnsamblePosParaLecturaAsync(idEnsamblePos, ct);
 
         var fila = await db.EnsamblesPos
             .AsNoTracking()
@@ -57,6 +55,11 @@ public class ObtenerDetalleHandler(
                 FechaAplicado = d.FechaAplicado,
                 IdUsuarioEnvio = d.IdUsuarioEnvio,
                 FechaEnvio = d.FechaEnvio,
+                IdUsuarioAplico = d.IdUsuarioAplico,
+                IdUsuarioCompletado = d.IdUsuarioCompletado,
+                FechaCompletado = d.FechaCompletado,
+                EstadoRevision = d.EstadoRevision,
+                TipoMotivoRevision = d.TipoMotivoRevision,
                 IdUsuarioRevision = d.IdUsuarioRevision,
                 FechaRevision = d.FechaRevision,
                 MotivoRechazo = d.MotivoRechazo,
@@ -131,7 +134,7 @@ public class ObtenerDetalleHandler(
         var motivos = await NombresConsulta.MotivosAsync(db, idsMotivo, ct);
 
         var usuarios = await NombresConsulta.UsuariosAsync(
-            db, new[] { fila.IdUsuario, fila.IdUsuarioEnvio, fila.IdUsuarioRevision }.OfType<string>(), ct);
+            db, new[] { fila.IdUsuario, fila.IdUsuarioEnvio, fila.IdUsuarioAplico, fila.IdUsuarioCompletado, fila.IdUsuarioRevision }.OfType<string>(), ct);
 
         List<int> idsResponsable = fila.IdResponsable is { } id ? [id] : [];
         var responsables = await NombresConsulta.ResponsablesAsync(db, idsResponsable, ct);
@@ -147,9 +150,9 @@ public class ObtenerDetalleHandler(
             : motivos.GetValueOrDefault((int)fila.Motivo.Valor) ?? fila.Motivo.Nombre;
         fila.Usuario = NombresConsulta.NombreUsuario(usuarios, fila.IdUsuario);
         fila.UsuarioEnvio = fila.IdUsuarioEnvio is null ? null : NombresConsulta.NombreUsuario(usuarios, fila.IdUsuarioEnvio);
-        // La auto-aplicación la hace el usuario de sistema, que en pantalla se muestra siempre como «Sistema».
-        fila.UsuarioRevision = fila.IdUsuarioRevision is null ? null
-            : fila.AplicadoAutomatico ? NombresConsulta.NombreSistema : NombresConsulta.NombreUsuario(usuarios, fila.IdUsuarioRevision);
+        fila.UsuarioAplico = fila.IdUsuarioAplico is null ? null : NombresConsulta.NombreUsuario(usuarios, fila.IdUsuarioAplico);
+        fila.UsuarioCompletado = fila.IdUsuarioCompletado is null ? null : NombresConsulta.NombreUsuario(usuarios, fila.IdUsuarioCompletado);
+        fila.UsuarioRevision = fila.IdUsuarioRevision is null ? null : NombresConsulta.NombreUsuario(usuarios, fila.IdUsuarioRevision);
         fila.ResponsableNombre = fila.IdResponsable is { } idResponsable ? responsables.GetValueOrDefault(idResponsable) : null;
 
         foreach (var renglon in fila.Renglones)

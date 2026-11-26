@@ -21,7 +21,7 @@ public class ObtenerMateriasPrimasDescargadasHandler(
         if (request.ParaHistorialRevision)
             await autorizacion.ValidarEnsamblePosParaHistorialRevisionAsync(idEnsamblePos, ct);
         else
-            await autorizacion.ValidarEnsamblePosAsync(idEnsamblePos, ct);
+            await autorizacion.ValidarEnsamblePosParaLecturaAsync(idEnsamblePos, ct);
 
         var ensamblePos = await db.EnsamblesPos
             .AsNoTracking()

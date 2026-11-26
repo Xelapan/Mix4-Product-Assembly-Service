@@ -2,20 +2,17 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using Features.Tests.Infraestructura;
-using Microsoft.Extensions.DependencyInjection;
-using mix4_product_assembly_service.Features.EnsambleCafeteria.AutoAplicarEnsamblesPos;
 using Shouldly;
 using Xunit;
 
 namespace Features.Tests.Revision;
 
-/// <summary><c>GET /api/ensambles/pos/revision/historial</c>: listado paginado del historial para el revisor.</summary>
+/// <summary><c>GET /api/ensambles/pos/revision/historial</c>: listado paginado del historial por destino.</summary>
 [Collection("Aplicar")]
 public class ListarHistorialRevisionTests(BaseDatos004Fixture fixture)
 {
     private const int Esperanza = 59, ParqueCentral = 269, Gth = 70373;
-    private static readonly DateTime Envio = new(2026, 11, 20, 9, 0, 0);
-    private static readonly DateTime Vencimiento = new(2026, 11, 21, 18, 0, 0);
+    private static readonly DateTime Aplicacion = new(2026, 11, 20, 9, 0, 0);
     private string Cs => fixture.ConnectionString;
 
     private static HttpClient Cliente(ApiFactoryAplicar factory, string token)
@@ -25,12 +22,22 @@ public class ListarHistorialRevisionTests(BaseDatos004Fixture fixture)
         return client;
     }
 
-    private async Task<int> CrearEnRevisionAsync(int destino = Gth, DateTime? fecha = null)
+    private async Task<int> CrearAplicadoAsync(int destino = Gth, DateTime? fecha = null)
     {
         await Siembra1052.ExistenciasEsperanzaAsync(Cs);
         var id = await Siembra1052.EnsamblePos1052Async(Cs, Esperanza, TokenPruebas.UsuarioAId, destino);
         if (fecha is { } f) await ConsultasAplicar.FijarFechaAsync(Cs, id, f);
-        await ConsultasAplicar.PonerEnRevisionAsync(Cs, id, Envio, Vencimiento);
+        await ConsultasAplicar.PonerAplicadoPendienteAsync(Cs, id, Aplicacion);
+        return id;
+    }
+
+    private async Task<int> CrearCompletadoAsync(int destino = Gth, DateTime? fecha = null)
+    {
+        await Siembra1052.ExistenciasEsperanzaAsync(Cs);
+        var id = await Siembra1052.EnsamblePos1052Async(Cs, Esperanza, TokenPruebas.UsuarioAId, destino);
+        if (fecha is { } f) await ConsultasAplicar.FijarFechaAsync(Cs, id, f);
+        await ConsultasAplicar.AsignarResponsableAsync(Cs, id, AplicarHttp.IdResponsableValido);
+        await ConsultasAplicar.FijarEstadoAsync(Cs, id, 3);
         return id;
     }
 
@@ -65,24 +72,18 @@ public class ListarHistorialRevisionTests(BaseDatos004Fixture fixture)
     }
 
     [Fact]
-    public async Task Muestra_validados_autoaplicados_y_rechazados_de_sus_destinos_y_excluye_borradores_sin_revision_y_en_revision()
+    public async Task Muestra_aplicados_y_completados_de_sus_destinos_y_excluye_borradores_y_otros_destinos()
     {
-        var validado = await CrearEnRevisionAsync(Gth, new DateTime(2026, 11, 18, 8, 0, 0));
-        var rechazado = await CrearEnRevisionAsync(Gth, new DateTime(2026, 11, 19, 8, 0, 0));
-        var enRevision = await CrearEnRevisionAsync(Gth, new DateTime(2026, 11, 20, 8, 0, 0));
-        var borradorSinRevision = await Siembra1052.EnsamblePos1052Async(Cs, Esperanza, TokenPruebas.UsuarioAId, Gth);
-        var otroDestino = await CrearEnRevisionAsync(ParqueCentral, new DateTime(2026, 11, 18, 9, 0, 0));
+        var hoy = DateTime.Today;
+        var aplicado = await CrearAplicadoAsync(Gth, hoy.AddHours(8));
+        var completado = await CrearCompletadoAsync(Gth, hoy.AddHours(9));
+        var borrador = await Siembra1052.EnsamblePos1052Async(Cs, Esperanza, TokenPruebas.UsuarioAId, Gth);
+        var otroDestino = await CrearAplicadoAsync(ParqueCentral, hoy.AddHours(10));
 
         using var factory = new ApiFactoryAplicar(fixture);
-        using var revisorGeneral = Cliente(factory, TokenPruebas.GenerarTokenRevisor());
         using var soloGth = Cliente(factory, TokenPruebas.GenerarTokenRevisorSoloGth());
 
-        (await revisorGeneral.ValidarAsync(validado)).StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await revisorGeneral.RechazarAsync(rechazado, "Falta bebida")).StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        (await revisorGeneral.ValidarAsync(otroDestino)).StatusCode.ShouldBe(HttpStatusCode.OK);
-
-        var hoy = DateTime.Today;
-        var inicio = new DateTime(hoy.Year, hoy.Month, 1).ToString("yyyy-MM-dd");
+        var inicio = hoy.AddDays(-1).ToString("yyyy-MM-dd");
         var fin = hoy.AddDays(1).ToString("yyyy-MM-dd");
 
         var json = await ObtenerJsonAsync(await soloGth.GetAsync(
@@ -91,24 +92,29 @@ public class ListarHistorialRevisionTests(BaseDatos004Fixture fixture)
         var elementos = json.GetProperty("elementos").EnumerateArray().ToList();
         var ids = elementos.Select(e => e.GetProperty("idEnsamblePos").GetInt32()).ToList();
 
-        ids.ShouldContain(validado);
-        ids.ShouldContain(rechazado);
-        ids.ShouldNotContain(enRevision);
-        ids.ShouldNotContain(borradorSinRevision);
+        ids.ShouldContain(aplicado);
+        ids.ShouldContain(completado);
+        ids.ShouldNotContain(borrador);
         ids.ShouldNotContain(otroDestino);
 
-        var filaValidado = elementos.Single(e => e.GetProperty("idEnsamblePos").GetInt32() == validado);
-        filaValidado.GetProperty("estado").GetString().ShouldBe("Aplicado");
-        filaValidado.GetProperty("aplicadoAutomatico").GetBoolean().ShouldBeFalse();
-        filaValidado.GetProperty("usuarioEnvio").GetString().ShouldBe(TokenPruebas.UsuarioAId);
-        filaValidado.GetProperty("usuarioRevision").GetString().ShouldBe(TokenPruebas.RevisorId);
-        filaValidado.GetProperty("costo").GetDecimal().ShouldBeGreaterThan(0m);
-        filaValidado.GetProperty("responsable").GetString().ShouldBe(AplicarHttp.NombreResponsableValido);
+        var filaAplicado = elementos.Single(e => e.GetProperty("idEnsamblePos").GetInt32() == aplicado);
+        filaAplicado.GetProperty("estado").GetString().ShouldBe("Aplicado");
+        filaAplicado.GetProperty("usuarioAplico").GetString().ShouldBe(TokenPruebas.UsuarioAId);
+        filaAplicado.GetProperty("responsable").GetString().ShouldBe(AplicarHttp.NombreResponsableValido);
 
-        var filaRechazado = elementos.Single(e => e.GetProperty("idEnsamblePos").GetInt32() == rechazado);
-        filaRechazado.GetProperty("estado").GetString().ShouldBe("Borrador");
-        filaRechazado.GetProperty("motivoRechazo").GetString().ShouldBe("Falta bebida");
-        filaRechazado.GetProperty("usuarioRevision").GetString().ShouldBe(TokenPruebas.RevisorId);
+        var filaCompletado = elementos.Single(e => e.GetProperty("idEnsamblePos").GetInt32() == completado);
+        filaCompletado.GetProperty("estado").GetString().ShouldBe("Completado");
+        filaCompletado.GetProperty("responsable").GetString().ShouldBe(AplicarHttp.NombreResponsableValido);
+
+        var resumen = json.GetProperty("resumen");
+        resumen.GetProperty("totalEnsambles").GetInt32().ShouldBeGreaterThanOrEqualTo(2);
+        resumen.GetProperty("totalAplicados").GetInt32().ShouldBeGreaterThanOrEqualTo(1);
+        resumen.GetProperty("totalCompletados").GetInt32().ShouldBeGreaterThanOrEqualTo(1);
+
+        var soloCompletados = await ObtenerJsonAsync(await soloGth.GetAsync(
+            $"/api/ensambles/pos/revision/historial?fechaInicio={inicio}&fechaFin={fin}&estado=Completado&tamano=100"));
+        soloCompletados.GetProperty("elementos").EnumerateArray()
+            .ShouldAllBe(e => e.GetProperty("estado").GetString() == "Completado");
 
         json.GetProperty("destinosAsignados").EnumerateArray().Select(d => d.GetProperty("idEntidad").GetInt32()).ShouldBe([Gth]);
         json.GetProperty("bodegasOrigen").GetArrayLength().ShouldBeGreaterThan(0);
@@ -118,43 +124,16 @@ public class ListarHistorialRevisionTests(BaseDatos004Fixture fixture)
     }
 
     [Fact]
-    public async Task Filtra_autoaplicados_muestra_Sistema_y_resume_correctamente()
-    {
-        var auto = await CrearEnRevisionAsync(Gth, new DateTime(2026, 11, 20, 8, 0, 0));
-        var reloj = new RelojAjustable(Vencimiento.AddMinutes(1));
-        using var factory = new ApiFactoryReloj(fixture, reloj);
-        var worker = factory.Services.GetRequiredService<AutoAplicacionWorker>();
-        (await worker.EjecutarCicloAsync(CancellationToken.None)).ShouldBeGreaterThanOrEqualTo(1);
-
-        using var soloGth = Cliente(factory, TokenPruebas.GenerarTokenRevisorSoloGth());
-        var json = await ObtenerJsonAsync(await soloGth.GetAsync(
-            "/api/ensambles/pos/revision/historial?fechaInicio=2026-11-20&fechaFin=2026-11-22&estado=Aplicado&aplicadoAutomatico=true&usuarioRevision=Sistema&tipoFecha=revision&ordenarPor=costo&direccion=desc&tamano=100"));
-
-        var elementos = json.GetProperty("elementos").EnumerateArray().ToList();
-        var fila = elementos.Single(e => e.GetProperty("idEnsamblePos").GetInt32() == auto);
-        fila.GetProperty("aplicadoAutomatico").GetBoolean().ShouldBeTrue();
-        fila.GetProperty("usuarioRevision").GetString().ShouldBe("Sistema");
-
-        var resumen = json.GetProperty("resumen");
-        resumen.GetProperty("totalAutoAplicados").GetInt32().ShouldBeGreaterThanOrEqualTo(1);
-        resumen.GetProperty("totalValidados").GetInt32().ShouldBe(0);
-        resumen.GetProperty("totalRechazados").GetInt32().ShouldBe(0);
-        resumen.GetProperty("costoAplicado").GetDecimal().ShouldBeGreaterThan(0m);
-    }
-
-    [Fact]
     public async Task Parametros_invalidos_responden_400()
     {
         using var factory = new ApiFactoryAplicar(fixture);
         using var soloGth = Cliente(factory, TokenPruebas.GenerarTokenRevisorSoloGth());
 
-        (await soloGth.GetAsync("/api/ensambles/pos/revision/historial?fechaInicio=2026-11-01&fechaFin=2026-11-30&estado=EnRevision"))
+        (await soloGth.GetAsync("/api/ensambles/pos/revision/historial?fechaInicio=2026-11-10&fechaFin=2026-11-01"))
             .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await soloGth.GetAsync("/api/ensambles/pos/revision/historial?fechaInicio=2026-11-01&fechaFin=2026-11-30&tipoFecha=otro"))
+        (await soloGth.GetAsync("/api/ensambles/pos/revision/historial?fechaInicio=2026-11-01&fechaFin=2026-11-30&tipoFecha=revision"))
             .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await soloGth.GetAsync("/api/ensambles/pos/revision/historial?fechaInicio=2026-11-01&fechaFin=2026-11-30&ordenarPor=invalido"))
-            .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await soloGth.GetAsync("/api/ensambles/pos/revision/historial"))
+        (await soloGth.GetAsync("/api/ensambles/pos/revision/historial?fechaInicio=2026-11-01&fechaFin=2026-11-30&estado=Borrador"))
             .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 }

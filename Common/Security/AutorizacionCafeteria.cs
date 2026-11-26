@@ -81,6 +81,36 @@ public class AutorizacionCafeteria(
         return (ensamblePos.IdBodega, ensamblePos.Estado);
     }
 
+    public async Task<(int IdBodega, EstadoEnsamblePos Estado)> ValidarEnsamblePosParaLecturaAsync(
+        int idEnsamblePos, CancellationToken ct = default)
+    {
+        var ensamblePos = await db.EnsamblesPos
+            .AsNoTracking()
+            .Where(d => d.IdEnsamblePos == idEnsamblePos)
+            .Select(d => new { d.IdBodega, d.Estado, d.Destino })
+            .FirstOrDefaultAsync(ct)
+            ?? throw new NoEncontradoException($"El ensamble {idEnsamblePos} no fue encontrado.");
+
+        var permitidas = await ObtenerBodegasPermitidasAsync(ct);
+        if (permitidas.Contains(ensamblePos.IdBodega))
+            return (ensamblePos.IdBodega, ensamblePos.Estado);
+
+        var rol = configuration["EnsamblePos:RolRevision"];
+        if (string.IsNullOrWhiteSpace(rol))
+            rol = RolRevisionPorDefecto;
+
+        if (usuarioActual.TieneRol(rol)
+            && ensamblePos.Destino is not null
+            && (ensamblePos.Estado == EstadoEnsamblePos.Completado || ensamblePos.Estado == EstadoEnsamblePos.Aplicado))
+        {
+            var destinos = await ObtenerDestinosAsignadosAsync(ct);
+            if (destinos.Contains(ensamblePos.Destino.IdEntidad))
+                return (ensamblePos.IdBodega, ensamblePos.Estado);
+        }
+
+        throw new NoEncontradoException($"El ensamble {idEnsamblePos} no fue encontrado.");
+    }
+
     public async Task<EnsamblePos> CargarEnsamblePosAsync(int idEnsamblePos, CancellationToken ct = default)
     {
         var ensamblePos = await db.EnsamblesPos
@@ -110,7 +140,7 @@ public class AutorizacionCafeteria(
             rol = RolRevisionPorDefecto;
 
         if (!usuarioActual.TieneRol(rol))
-            throw new AccesoDenegadoException("No tiene el permiso para revisar ensambles.");
+            throw new AccesoDenegadoException("No tiene el permiso para consultar el historial de ensambles.");
     }
 
     public const string RolRevisionPorDefecto = "INV_ensamblePos.Validar";
@@ -129,7 +159,8 @@ public class AutorizacionCafeteria(
         return filas.Select(f => f.IdEntidad).Distinct().ToList();
     }
 
-    public async Task<int> ValidarEnsamblePosParaRevisionAsync(int idEnsamblePos, CancellationToken ct = default)
+    public async Task<(int IdBodega, EstadoEnsamblePos Estado)> ValidarEnsamblePosParaHistorialRevisionAsync(
+        int idEnsamblePos, CancellationToken ct = default)
     {
         ValidarRolRevision();
 
@@ -140,30 +171,8 @@ public class AutorizacionCafeteria(
             .FirstOrDefaultAsync(ct);
 
         var destinos = await ObtenerDestinosAsignadosAsync(ct);
-        if (ensamblePos?.Destino is null || ensamblePos.Estado != EstadoEnsamblePos.EnRevision
-            || !destinos.Contains(ensamblePos.Destino.IdEntidad))
-        {
-            throw new NoEncontradoException($"El ensamble {idEnsamblePos} no fue encontrado.");
-        }
-
-        return ensamblePos.IdBodega;
-    }
-
-    public async Task<(int IdBodega, EstadoEnsamblePos Estado)> ValidarEnsamblePosParaHistorialRevisionAsync(
-        int idEnsamblePos, CancellationToken ct = default)
-    {
-        ValidarRolRevision();
-
-        var ensamblePos = await db.EnsamblesPos
-            .AsNoTracking()
-            .Where(d => d.IdEnsamblePos == idEnsamblePos)
-            .Select(d => new { d.IdBodega, d.Estado, d.Destino, d.FechaRevision })
-            .FirstOrDefaultAsync(ct);
-
-        var destinos = await ObtenerDestinosAsignadosAsync(ct);
         var esHistorial = ensamblePos is not null
-            && (ensamblePos.Estado == EstadoEnsamblePos.Aplicado
-                || (ensamblePos.Estado == EstadoEnsamblePos.Borrador && ensamblePos.FechaRevision != null));
+            && (ensamblePos.Estado == EstadoEnsamblePos.Aplicado || ensamblePos.Estado == EstadoEnsamblePos.Completado);
 
         if (!esHistorial || ensamblePos!.Destino is null || !destinos.Contains(ensamblePos.Destino.IdEntidad))
         {
@@ -173,32 +182,13 @@ public class AutorizacionCafeteria(
         return (ensamblePos.IdBodega, ensamblePos.Estado);
     }
 
-    public async Task<EnsamblePos> CargarEnsamblePosParaRevisionAsync(int idEnsamblePos, CancellationToken ct = default)
-    {
-        ValidarRolRevision();
-
-        var ensamblePos = await db.EnsamblesPos
-            .Include(d => d.Renglones)
-            .ThenInclude(r => r.Opciones)
-            .FirstOrDefaultAsync(d => d.IdEnsamblePos == idEnsamblePos, ct);
-
-        var destinos = await ObtenerDestinosAsignadosAsync(ct);
-        if (ensamblePos?.Destino is null || !destinos.Contains(ensamblePos.Destino.IdEntidad))
-        {
-            // Un ensamble de otro destino es invisible: igual que uno inexistente.
-            throw new NoEncontradoException($"El ensamble {idEnsamblePos} no fue encontrado.");
-        }
-
-        return ensamblePos;
-    }
-
     public async Task ManejarConflictoConcurrenciaAsync(int idEnsamblePos, CancellationToken ct = default)
     {
         var ensamblePos = await db.EnsamblesPos
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(d => d.IdEnsamblePos == idEnsamblePos)
-            .Select(d => new { d.Estado, d.Debaja, d.AplicadoAutomatico, Rechazado = d.MotivoRechazo != null })
+            .Select(d => new { d.Estado, d.Debaja })
             .FirstOrDefaultAsync(ct);
 
         if (ensamblePos is null || ensamblePos.Debaja != null)
@@ -206,13 +196,10 @@ public class AutorizacionCafeteria(
             throw new NoEncontradoException($"El ensamble {idEnsamblePos} no fue encontrado.");
         }
 
-        // Quien llegó primero cuenta: se dice qué le pasó al ensamble para que el segundo no lo repita.
         throw new ReglaNegocioException(ensamblePos.Estado switch
         {
-            EstadoEnsamblePos.Aplicado when ensamblePos.AplicadoAutomatico => "El ensamble ya fue aplicado automáticamente.",
-            EstadoEnsamblePos.Aplicado => "El ensamble ya fue validado y aplicado.",
-            EstadoEnsamblePos.EnRevision => "El ensamble ya está en revisión.",
-            EstadoEnsamblePos.Borrador when ensamblePos.Rechazado => "El ensamble ya fue rechazado.",
+            EstadoEnsamblePos.Aplicado => "El ensamble ya fue aplicado.",
+            EstadoEnsamblePos.Completado => "El ensamble ya está completado.",
             _ => "El ensamble fue modificado concurrentemente."
         });
     }

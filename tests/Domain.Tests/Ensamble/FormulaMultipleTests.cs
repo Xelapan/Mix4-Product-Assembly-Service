@@ -70,20 +70,22 @@ public class FormulaMultipleTests
     public void Motivos_van_en_orden_faltantes_errores_de_configuracion_y_cuadre()
     {
         var r = CalculadoraEnsamble.Calcular(1, new EntradaCalculo(
-            [Item(80400, 7), Item(80410, 1), Item(80420, 1)],
+            [Item(80400, 1), Item(80405, 1), Item(80410, 1), Item(80420, 1)],
             new Dictionary<int, FormulacionArticulo>
             {
-                [80400] = Formula(Insumo(80401, "insumo", 1.00000m, 1.00000m)),   // 7 unidades: no cuadra
+                [80400] = Formula(Insumo(80401, "insumo", 0.50000m, 1.00000m)),
+                [80405] = Formula(Insumo(80401, "insumo", 0.50000m, 3.00000m)),   // mismo insumo, distinto costo → MP 1.00000 vs Formulado 2.00000
                 [80410] = new FormulacionArticulo(3, []),
                 [80420] = Formula(Insumo(80421, "Insumo sin tipo", 1.00000m, 1.00000m, control: null)),
             },
             new Dictionary<int, ArticuloCatalogo>
             {
                 [80400] = Articulo(80400, "Plato"),
+                [80405] = Articulo(80405, "Plato B"),
                 [80410] = Articulo(80410, "Triple"),
                 [80420] = Articulo(80420, "Sin tipo"),
             },
-            Existencias()));   // sin existencias: faltante de 80401
+            Existencias()));   // sin existencias: faltante de 80401 = 1.00000
 
         r.Motivos.ShouldBe(
         [

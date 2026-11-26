@@ -71,27 +71,4 @@ public class AutorizacionRevisionTests(BaseDatos004Fixture fixture)
             Autorizacion(scope, TokenPruebas.RevisorId, TokenPruebas.RolRevision).ValidarRolRevision());
         Should.NotThrow(() => Autorizacion(scope, TokenPruebas.RevisorId, "OTRO.Rol").ValidarRolRevision());
     }
-
-    [Fact]
-    public async Task Cargar_para_revision_exige_el_rol_y_el_destino_asignado_sin_pedir_la_bodega_de_origen()
-    {
-        await Siembra1052.ExistenciasEsperanzaAsync(fixture.ConnectionString);
-        var aGth = await Siembra1052.EnsamblePos1052Async(fixture.ConnectionString, Esperanza, TokenPruebas.UsuarioAId, Gth);
-        var aParque = await Siembra1052.EnsamblePos1052Async(fixture.ConnectionString, Esperanza, TokenPruebas.UsuarioAId, ParqueCentral);
-        using var factory = new ApiFactoryAplicar(fixture);
-        using var scope = factory.Services.CreateScope();
-        var revisorGth = Autorizacion(scope, TokenPruebas.RevisorSoloGthId, TokenPruebas.RolRevision);
-
-        // El revisor no tiene la bodega de origen (Esperanza) y aun así carga el ensamble de su destino.
-        var cargado = await revisorGth.CargarEnsamblePosParaRevisionAsync(aGth);
-        cargado.IdEnsamblePos.ShouldBe(aGth);
-        cargado.Renglones.Count.ShouldBe(3);
-
-        await Should.ThrowAsync<NoEncontradoException>(() => revisorGth.CargarEnsamblePosParaRevisionAsync(aParque));
-        await Should.ThrowAsync<NoEncontradoException>(() => revisorGth.CargarEnsamblePosParaRevisionAsync(987654));
-        await Should.ThrowAsync<AccesoDenegadoException>(() =>
-            Autorizacion(scope, TokenPruebas.RevisorSoloGthId).CargarEnsamblePosParaRevisionAsync(aGth));
-        await Should.ThrowAsync<NoEncontradoException>(() =>
-            Autorizacion(scope, TokenPruebas.RevisorSoloParqueId, TokenPruebas.RolRevision).CargarEnsamblePosParaRevisionAsync(aGth));
-    }
 }

@@ -4,9 +4,8 @@ using mix4_product_assembly_service.Domain.EnsamblePos;
 using mix4_product_assembly_service.Domain.Model;
 using mix4_product_assembly_service.Domain.Puertos;
 
-namespace mix4_product_assembly_service.Features.EnsambleCafeteria.ValidarEnsamblePos;
+namespace mix4_product_assembly_service.Features.EnsambleCafeteria.AplicarEnsamblePos;
 
-/// <summary>Un movimiento escrito: su número, tipo, número de líneas y totales a 5 decimales.</summary>
 public sealed record MovimientoAplicadoDto(int IdMovInventario, int Tipo, int Lineas, decimal TotalCosto, decimal TotalPrecio)
 {
     public static MovimientoAplicadoDto Desde(int idMovInventario, MovimientoDomain movimiento) => new(
@@ -14,8 +13,7 @@ public sealed record MovimientoAplicadoDto(int IdMovInventario, int Tipo, int Li
         movimiento.TotalCosto.Valor, movimiento.TotalPrecio.Valor);
 }
 
-/// <summary>Respuesta de validar el ensamble, que queda aplicado; mapeo manual.</summary>
-public sealed record ValidarEnsamblePosDto(
+public sealed record AplicarEnsamblePosDto(
     int IdEnsamblePos,
     string Estado,
     DateTime FechaAplicado,
@@ -27,7 +25,7 @@ public sealed record ValidarEnsamblePosDto(
     MovimientoAplicadoDto MovimientoMotivo,
     Responsable Responsable)
 {
-    public static ValidarEnsamblePosDto Desde(
+    public static AplicarEnsamblePosDto Desde(
         EnsamblePos ensamblePos, MovimientosPlaneados plan, MovimientosAplicados ids, Responsable responsable) => new(
         ensamblePos.IdEnsamblePos,
         ensamblePos.Estado.ToString(),

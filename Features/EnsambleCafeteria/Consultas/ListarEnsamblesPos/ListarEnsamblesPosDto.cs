@@ -34,6 +34,15 @@ public sealed record EnsamblePosListadoDto
 
     /// <summary>Nombre del responsable; nunca su código de empleado.</summary>
     public string? Responsable { get; init; }
+    public string? EstadoRevision { get; init; }
+    public string? TipoMotivoRevision { get; init; }
+    public string? TipoMotivoRevisionEtiqueta { get; init; }
+    public string? MotivoRechazo { get; init; }
+    public string? UsuarioRevision { get; init; }
+    public DateTime? FechaRevision { get; init; }
+    public string? UsuarioAplico { get; init; }
+    public DateTime? FechaCompletado { get; init; }
+    public string? UsuarioCompletado { get; init; }
 }
 
 /// <summary>
@@ -44,9 +53,13 @@ public sealed record ListadoEnsamblesPosDto(
     int Pagina, int Tamano, int Total, IReadOnlyList<EnsamblePosListadoDto> Elementos, ResumenListadoDto Resumen);
 
 /// <summary>
-/// Borradores, aplicados y en revisión del filtro completo; <see cref="CostoAplicado"/> suma el costo del ingreso de los aplicados.
+/// Borradores, aplicados y completados del filtro completo; <see cref="CostoAplicado"/> suma el costo del ingreso de los aplicados.
 /// </summary>
-public sealed record ResumenListadoDto(int TotalBorradores, int TotalAplicados, decimal CostoAplicado, int TotalEnRevision = 0)
+public sealed record ResumenListadoDto(
+    int TotalBorradores,
+    int TotalAplicados,
+    decimal CostoAplicado,
+    int TotalCompletados = 0)
 {
     public static ResumenListadoDto Vacio { get; } = new(0, 0, 0m);
 }
@@ -76,9 +89,20 @@ public sealed class EnsamblePosListadoFila
     public int? IdEntrega { get; set; }
     public int? IdMovimientoMotivo { get; set; }
     public int? IdResponsable { get; set; }
+    public EstadoRevision EstadoRevision { get; set; }
+    public TipoMotivoRevision? TipoMotivoRevision { get; set; }
+    public string? MotivoRechazo { get; set; }
+    public string? IdUsuarioRevision { get; set; }
+    public DateTime? FechaRevision { get; set; }
+    public string? IdUsuarioAplico { get; set; }
+    public DateTime? FechaCompletado { get; set; }
+    public string? IdUsuarioCompletado { get; set; }
 
     public string Bodega { get; set; } = string.Empty;
     public string Usuario { get; set; } = string.Empty;
+    public string? UsuarioRevision { get; set; }
+    public string? UsuarioAplico { get; set; }
+    public string? UsuarioCompletado { get; set; }
     public string? DestinoNombre { get; set; }
     public string? MotivoNombre { get; set; }
     public string? ResponsableNombre { get; set; }

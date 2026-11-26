@@ -29,11 +29,11 @@ public class ReglasAplicarTests
         "Infrastructure/Persistence/Configuraciones/EnsambleConfiguration.cs",
         "Infrastructure/Persistence/Configuraciones/BitacoraExistenciaNegativaConfiguration.cs",
         "Features/EnsambleCafeteria/Comun/AplicadorEnsamble.cs",
-        "Features/EnsambleCafeteria/ValidarEnsamblePos/ValidarEnsamblePosCommand.cs",
-        "Features/EnsambleCafeteria/ValidarEnsamblePos/ValidarEnsamblePosDto.cs",
-        "Features/EnsambleCafeteria/ValidarEnsamblePos/ValidarEnsamblePosEndpoint.cs",
-        "Features/EnsambleCafeteria/ValidarEnsamblePos/ValidarEnsamblePosHandler.cs",
-        "Features/EnsambleCafeteria/ValidarEnsamblePos/ValidarEnsamblePosValidator.cs",
+        "Features/EnsambleCafeteria/AplicarEnsamblePos/AplicarEnsamblePosCommand.cs",
+        "Features/EnsambleCafeteria/AplicarEnsamblePos/AplicarEnsamblePosDto.cs",
+        "Features/EnsambleCafeteria/AplicarEnsamblePos/AplicarEnsamblePosEndpoint.cs",
+        "Features/EnsambleCafeteria/AplicarEnsamblePos/AplicarEnsamblePosHandler.cs",
+        "Features/EnsambleCafeteria/AplicarEnsamblePos/AplicarEnsamblePosValidator.cs",
     ];
 
     private static readonly Regex SqlEnString = new(@"\b(FromSql|FromSqlRaw|ExecuteSql|ExecuteSqlRaw|SqlQuery|SqlQueryRaw)\b");

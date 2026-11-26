@@ -115,6 +115,45 @@ public class EnsamblePosConfiguration : IEntityTypeConfiguration<EnsamblePos>
             .HasColumnType("datetime")
             .IsRequired(false);
 
+        builder.Property(e => e.IdUsuarioAplico)
+            .HasColumnName("IdUsuarioAplico")
+            .HasMaxLength(36)
+            .IsUnicode(false)
+            .IsRequired(false);
+
+        builder.Property(e => e.IdUsuarioMix4Aplico)
+            .HasColumnName("IdUsuarioMix4Aplico")
+            .IsRequired(false);
+
+        builder.Property(e => e.IdUsuarioCompletado)
+            .HasColumnName("IdUsuarioCompletado")
+            .HasMaxLength(36)
+            .IsUnicode(false)
+            .IsRequired(false);
+
+        builder.Property(e => e.IdUsuarioMix4Completado)
+            .HasColumnName("IdUsuarioMix4Completado")
+            .IsRequired(false);
+
+        builder.Property(e => e.FechaCompletado)
+            .HasColumnName("FechaCompletado")
+            .HasColumnType("datetime")
+            .IsRequired(false);
+
+        builder.Property(e => e.EstadoRevision)
+            .HasConversion<byte>()
+            .HasColumnName("EstadoRevision")
+            .HasColumnType("tinyint")
+            .HasDefaultValue(EstadoRevision.Pendiente)
+            .IsRequired()
+            .IsConcurrencyToken();
+
+        builder.Property(e => e.TipoMotivoRevision)
+            .HasConversion<byte>()
+            .HasColumnName("TipoMotivoRevision")
+            .HasColumnType("tinyint")
+            .IsRequired(false);
+
         builder.Property(e => e.IdUsuarioRevision)
             .HasColumnName("IdUsuarioRevision")
             .HasMaxLength(36)
@@ -149,6 +188,9 @@ public class EnsamblePosConfiguration : IEntityTypeConfiguration<EnsamblePos>
         // La auto-aplicación busca los En revisión vencidos por estado y fecha del próximo intento.
         builder.HasIndex(e => new { e.Estado, e.FechaProximoIntento })
             .HasDatabaseName("IX_Pro_EnsambleCaf_Estado_FechaProximoIntento");
+
+        builder.HasIndex(e => new { e.Estado, e.EstadoRevision })
+            .HasDatabaseName("IX_Pro_EnsambleCaf_Estado_EstadoRevision");
 
         builder.Property(e => e.Debaja)
             .HasColumnName("Debaja")

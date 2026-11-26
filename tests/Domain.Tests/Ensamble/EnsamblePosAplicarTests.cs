@@ -31,7 +31,7 @@ public class EnsamblePosAplicarTests
         var doc = ConRenglon(motivo: null);
 
         var ex = Should.Throw<ReglaNegocioException>(() =>
-            doc.Aplicar(Calculo, new MovimientosAplicados(1, 2, 3, 4, 5, 6), FechaAplicacion, idResponsable: 98001, idUsuarioRevision: Usuarios.Revisor));
+            doc.Aplicar(Calculo, new MovimientosAplicados(1, 2, 3, 4, 5, 6), FechaAplicacion, idResponsable: 98001, idUsuarioAplico: doc.IdUsuario));
 
         ex.Message.ShouldBe("Debe elegir el motivo para aplicar.");
         doc.Estado.ShouldBe(EstadoEnsamblePos.Borrador);
@@ -71,7 +71,7 @@ public class EnsamblePosAplicarTests
         var doc = ConRenglon(Motivo.De(43));
 
         var ex = Should.Throw<ReglaNegocioException>(() =>
-            doc.Aplicar(Calculo, new MovimientosAplicados(1, 2, 3, 4, 5, 6), FechaAplicacion, idResponsable: null, idUsuarioRevision: Usuarios.Revisor));
+            doc.Aplicar(Calculo, new MovimientosAplicados(1, 2, 3, 4, 5, 6), FechaAplicacion, idResponsable: null, idUsuarioAplico: doc.IdUsuario));
 
         ex.Message.ShouldBe("Debe indicar el responsable para aplicar.");
         doc.Estado.ShouldBe(EstadoEnsamblePos.Borrador);

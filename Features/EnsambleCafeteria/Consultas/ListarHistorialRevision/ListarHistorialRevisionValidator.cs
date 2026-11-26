@@ -8,13 +8,11 @@ public class ListarHistorialRevisionValidator : AbstractValidator<ListarHistoria
 
     private static readonly string[] TiposFechaValidos =
     [
-        ListarHistorialRevisionQuery.TipoFechaRevision,
         ListarHistorialRevisionQuery.TipoFechaCreacion,
-        ListarHistorialRevisionQuery.TipoFechaEnvio,
         ListarHistorialRevisionQuery.TipoFechaAplicacion
     ];
 
-    private static readonly string[] EstadosValidos = ["Aplicado", "Rechazado", "Borrador"];
+    private static readonly string[] EstadosValidos = ["Aplicado", "Completado"];
 
     public ListarHistorialRevisionValidator()
     {
@@ -58,11 +56,6 @@ public class ListarHistorialRevisionValidator : AbstractValidator<ListarHistoria
             .When(x => x.Usuario is not null)
             .WithMessage($"El usuario no puede superar los {LongitudMaximaTexto} caracteres.");
 
-        RuleFor(x => x.UsuarioRevision)
-            .Must(v => v!.Trim().Length <= LongitudMaximaTexto)
-            .When(x => x.UsuarioRevision is not null)
-            .WithMessage($"El usuario de revisión no puede superar los {LongitudMaximaTexto} caracteres.");
-
         RuleFor(x => x.Responsable)
             .Must(v => v!.Trim().Length <= LongitudMaximaTexto)
             .When(x => x.Responsable is not null)
@@ -90,7 +83,7 @@ public class ListarHistorialRevisionValidator : AbstractValidator<ListarHistoria
 
         RuleFor(x => x.TipoFecha)
             .Must(v => TiposFechaValidos.Contains(v, StringComparer.OrdinalIgnoreCase))
-            .WithMessage("El tipo de fecha debe ser revision, creacion, envio o aplicacion.");
+            .WithMessage("El tipo de fecha debe ser creacion o aplicacion.");
 
         RuleFor(x => x.OrdenarPor)
             .Must(v => ListarHistorialRevisionQuery.CamposOrden.Contains(v, StringComparer.OrdinalIgnoreCase))
@@ -105,6 +98,6 @@ public class ListarHistorialRevisionValidator : AbstractValidator<ListarHistoria
         RuleFor(x => x.Estado)
             .Must(v => EstadosValidos.Contains(v, StringComparer.OrdinalIgnoreCase))
             .When(x => !string.IsNullOrEmpty(x.Estado))
-            .WithMessage("El estado debe ser Aplicado, Rechazado o Borrador.");
+            .WithMessage("El estado del historial debe ser Aplicado o Completado.");
     }
 }

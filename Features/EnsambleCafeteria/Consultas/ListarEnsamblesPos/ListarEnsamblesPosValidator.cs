@@ -96,6 +96,12 @@ public class ListarEnsamblesPosValidator : AbstractValidator<ListarEnsamblesPosQ
             .Must(v => Enum.TryParse<Domain.EnsamblePos.EstadoEnsamblePos>(v, ignoreCase: true, out var e)
                        && Enum.IsDefined(e) && !int.TryParse(v, out _))
             .When(x => !string.IsNullOrEmpty(x.Estado))
-            .WithMessage("El estado debe ser Borrador, EnRevision o Aplicado.");
+            .WithMessage("El estado debe ser Borrador, Completado o Aplicado.");
+
+        RuleFor(x => x.EstadoRevision)
+            .Must(v => Enum.TryParse<Domain.EnsamblePos.EstadoRevision>(v, ignoreCase: true, out var e)
+                       && Enum.IsDefined(e) && !int.TryParse(v, out _))
+            .When(x => !string.IsNullOrEmpty(x.EstadoRevision))
+            .WithMessage("El estado de revisión debe ser Pendiente, Aceptado, Rechazado o Leido.");
     }
 }

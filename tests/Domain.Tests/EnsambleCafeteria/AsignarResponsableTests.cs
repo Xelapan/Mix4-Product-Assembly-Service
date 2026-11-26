@@ -1,3 +1,7 @@
+using Domain.Tests.Datos;
+using Domain.Tests.EnsambleCafeteria.Datos;
+using mix4_product_assembly_service.Domain.Calculo;
+using mix4_product_assembly_service.Domain.Calculo.Aplicacion;
 using mix4_product_assembly_service.Domain.Comun;
 using mix4_product_assembly_service.Domain.EnsamblePos;
 using Shouldly;
@@ -10,47 +14,42 @@ public class AsignarResponsableTests
     private static readonly DateTime Fecha = new(2026, 11, 19, 9, 0, 0);
     private const string Usuario = "87101adf-e0c5-485c-be10-6255c1baac75";
 
-    private static EnsamblePos Borrador() => EnsamblePos.Crear(59, Usuario, Fecha);
+    private static EnsamblePos BorradorListo()
+    {
+        var doc = EnsamblePos.Crear(59, Usuario, Fecha);
+        doc.CambiarEncabezado(Motivo.De(43), "Refacción", new BodegaDestino(70373));
+        doc.AgregarRenglon(EnsamblePos1052.Pollo, new Cantidad(1), [], Configuraciones.PolloALaPlancha);
+        return doc;
+    }
 
     [Fact]
-    public void Asigna_el_responsable_en_un_borrador()
+    public void Un_borrador_nace_sin_responsable()
     {
-        var doc = Borrador();
+        var doc = BorradorListo();
 
-        doc.AsignarResponsable(98001);
-
-        doc.IdResponsable.ShouldBe(98001);
+        doc.IdResponsable.ShouldBeNull();
         doc.Estado.ShouldBe(EstadoEnsamblePos.Borrador);
     }
 
     [Fact]
-    public void Cambia_el_responsable_ya_asignado()
+    public void Al_aplicar_asigna_el_responsable_obligatorio()
     {
-        var doc = Borrador();
-        doc.AsignarResponsable(98001);
+        var doc = BorradorListo();
+        var calculo = CalculadoraEnsamble.Calcular(59, EnsamblePos1052.Entrada(EnsamblePos1052.ExistenciasEsperanza));
 
-        doc.AsignarResponsable(98004);
+        doc.Aplicar(calculo, new MovimientosAplicados(1, 2, 3, 4, 5, 6), Fecha.AddHours(1), 98001, Usuario);
 
-        doc.IdResponsable.ShouldBe(98004);
+        doc.IdResponsable.ShouldBe(98001);
+        doc.Estado.ShouldBe(EstadoEnsamblePos.Aplicado);
     }
 
     [Fact]
-    public void Con_null_quita_el_responsable()
+    public void Aplicar_sin_responsable_lanza_ReglaNegocioException()
     {
-        var doc = Borrador();
-        doc.AsignarResponsable(98001);
+        var doc = BorradorListo();
+        var calculo = CalculadoraEnsamble.Calcular(59, EnsamblePos1052.Entrada(EnsamblePos1052.ExistenciasEsperanza));
 
-        doc.AsignarResponsable(null);
-
-        doc.IdResponsable.ShouldBeNull();
-    }
-
-    [Fact]
-    public void Un_ensamble_eliminado_no_cambia_de_responsable()
-    {
-        var doc = Borrador();
-        doc.Eliminar(Fecha, null);
-
-        Should.Throw<ReglaNegocioException>(() => doc.AsignarResponsable(98001));
+        Should.Throw<ReglaNegocioException>(() =>
+            doc.Aplicar(calculo, new MovimientosAplicados(1, 2, 3, 4, 5, 6), Fecha.AddHours(1), null, Usuario));
     }
 }

@@ -33,21 +33,36 @@ public class EnsamblePos
     public int? IdResponsable { get; internal set; }
     public DateTime? FechaAplicado { get; internal set; }
 
-    /// <summary>Quien envió el ensamble a revisión (GUID de Mix3) y cuándo; el último envío.</summary>
+    /// <summary>Quien envió el ensamble a revisión (legado).</summary>
     public string? IdUsuarioEnvio { get; private set; }
     public int? IdUsuarioMix4Envio { get; private set; }
     public DateTime? FechaEnvio { get; private set; }
 
-    /// <summary>Quien lo validó o rechazó (o el usuario de sistema en la auto-aplicación) y cuándo.</summary>
+    /// <summary>Quien aplicó el ensamble (GUID de Mix3 y Mix4).</summary>
+    public string? IdUsuarioAplico { get; private set; }
+    public int? IdUsuarioMix4Aplico { get; private set; }
+
+    /// <summary>Quien completó el ensamble por falta de existencias y cuándo.</summary>
+    public string? IdUsuarioCompletado { get; private set; }
+    public int? IdUsuarioMix4Completado { get; private set; }
+    public DateTime? FechaCompletado { get; private set; }
+
+    /// <summary>Estado de la auditoría posterior a la aplicación (Pendiente, Aceptado o Rechazado).</summary>
+    public EstadoRevision EstadoRevision { get; private set; } = EstadoRevision.Pendiente;
+
+    /// <summary>Categoría seleccionada cuando el revisor marca una observación/rechazo.</summary>
+    public TipoMotivoRevision? TipoMotivoRevision { get; private set; }
+
+    /// <summary>Quien lo revisó (aceptó o marcó con observación) y cuándo.</summary>
     public string? IdUsuarioRevision { get; private set; }
     public int? IdUsuarioMix4Revision { get; private set; }
     public DateTime? FechaRevision { get; private set; }
 
-    /// <summary>Motivo del último rechazo; se conserva mientras el ensamble siga en borrador y se limpia al reenviarlo.</summary>
+    /// <summary>Detalle opcional de la observación/rechazo del revisor.</summary>
     public string? MotivoRechazo { get; private set; }
     public bool AplicadoAutomatico { get; private set; }
 
-    /// <summary>Hora límite del destino; la auto-aplicación lo intenta desde ese momento. Nulo fuera de revisión.</summary>
+    /// <summary>Legado de auto-aplicación; ya no se usa.</summary>
     public DateTime? FechaProximoIntento { get; private set; }
 
     public const int MaximoMotivoRechazo = 500;
@@ -104,13 +119,6 @@ public class EnsamblePos
         Motivo = motivo;
         Observacion = Observacion.De(observaciones);
         Destino = destino;
-    }
-
-    /// <summary>Asigna o quita (<c>null</c>) el responsable mientras el ensamble sea un borrador.</summary>
-    public void AsignarResponsable(int? idResponsable)
-    {
-        AsegurarBorrador();
-        IdResponsable = idResponsable;
     }
 
     /// <summary>
@@ -191,6 +199,8 @@ public class EnsamblePos
     {
         if (Debaja != null)
             throw new ReglaNegocioException("El ensamble ya fue eliminado.");
+        if (Estado == EstadoEnsamblePos.Completado)
+            throw new ReglaNegocioException("El ensamble está completado y no se puede eliminar.");
 
         AsegurarBorrador();
 
@@ -237,130 +247,69 @@ public class EnsamblePos
     }
 
     /// <summary>
+    /// El ensamble puede completarse por falta de existencias: es un borrador activo con renglones, destino y motivo.
+    /// </summary>
+    public void VerificarCompletable()
+    {
+        if (Debaja != null)
+            throw new ReglaNegocioException("El ensamble fue eliminado y no se puede completar.");
+        if (Estado == EstadoEnsamblePos.Aplicado)
+            throw new ReglaNegocioException("El ensamble ya fue aplicado.");
+        if (Estado == EstadoEnsamblePos.Completado)
+            throw new ReglaNegocioException("El ensamble ya está completado.");
+
+        VerificarAplicable();
+    }
+
+    /// <summary>
+    /// Marca el ensamble como completado cuando faltan existencias: asigna al responsable y queda bloqueado para
+    /// edición/eliminación hasta que haya existencias suficientes para que el operario lo aplique.
+    /// </summary>
+    public void Completar(ResultadoCalculo calculo, int? idResponsable, string idUsuario, int? idUsuarioMix4, DateTime fecha)
+    {
+        VerificarCompletable();
+        if (idResponsable is null or <= 0)
+            throw new ReglaNegocioException("Debe indicar el responsable para completar.");
+        if (!calculo.EsAplicableSinExistencia)
+            throw new ReglaNegocioException(string.Join("; ", calculo.MotivosSinExistencia));
+        if (calculo.Faltantes.Count == 0)
+            throw new ReglaNegocioException("Ya hay existencias suficientes; puede aplicar el ensamble directamente.");
+
+        Estado = EstadoEnsamblePos.Completado;
+        IdResponsable = idResponsable;
+        IdUsuarioCompletado = idUsuario;
+        IdUsuarioMix4Completado = idUsuarioMix4;
+        FechaCompletado = fecha;
+    }
+
+    /// <summary>
     /// Marca el ensamble como aplicado con la fecha de aplicación, el responsable y los números de los registros que
-    /// escribió. Repite las verificaciones: nunca queda aplicado un ensamble que no podía aplicarse.
+    /// escribió.
     /// </summary>
     public void Aplicar(
         ResultadoCalculo calculo, MovimientosAplicados movimientos, DateTime fechaAplicado, int? idResponsable,
-        string idUsuarioRevision, int? idUsuarioMix4Revision = null, bool automatico = false)
+        string idUsuarioAplico, int? idUsuarioMix4Aplico = null)
     {
         VerificarAplicable();
         VerificarCalculo(calculo);
         if (idResponsable is null)
             throw new ReglaNegocioException("Debe indicar el responsable para aplicar.");
-        VerificarEnRevisionParaAplicar();
-        // La auto-aplicación la hace el usuario de sistema, que nunca es quien creó el ensamble.
-        if (!automatico)
-            AsegurarRevisorDistintoDelCreador(idUsuarioRevision);
 
         Estado = EstadoEnsamblePos.Aplicado;
-        IdUsuarioRevision = idUsuarioRevision;
-        IdUsuarioMix4Revision = idUsuarioMix4Revision;
-        FechaRevision = fechaAplicado;
-        AplicadoAutomatico = automatico;
-        FechaProximoIntento = null;
+        IdUsuarioAplico = idUsuarioAplico;
+        IdUsuarioMix4Aplico = idUsuarioMix4Aplico;
         FechaAplicado = fechaAplicado;
+        IdResponsable = idResponsable;
+
         IdEgreso = movimientos.IdEgreso;
         IdIngreso = movimientos.IdIngreso;
         IdEnsamble = movimientos.IdEnsamble;
         IdRecepcion = movimientos.IdRecepcion;
         IdEntrega = movimientos.IdEntrega;
         IdMovimientoMotivo = movimientos.IdMovimientoMotivo;
-        IdResponsable = idResponsable;
-    }
 
-    /// <summary>
-    /// La cafetería envía el borrador al destino. Exige lo mismo que aplicar (renglones, destino, motivo, responsable, sin
-    /// errores de configuración y con el costo cuadrado) excepto la existencia, que se verifica al validar.
-    /// </summary>
-    public void EnviarARevision(ResultadoCalculo calculo, string idUsuario, int? idUsuarioMix4, DateTime fecha, TimeOnly horaLimite)
-    {
-        VerificarEnviable();
-        if (!calculo.EsAplicableSinExistencia)
-            throw new ReglaNegocioException(string.Join("; ", calculo.MotivosSinExistencia));
-
-        Estado = EstadoEnsamblePos.EnRevision;
-        IdUsuarioEnvio = idUsuario;
-        IdUsuarioMix4Envio = idUsuarioMix4;
-        FechaEnvio = fecha;
-        FechaProximoIntento = PlazoRevision.Vencimiento(fecha, horaLimite);
-
-        // Un reenvío después de un rechazo empieza una revisión nueva.
-        IdUsuarioRevision = null;
-        IdUsuarioMix4Revision = null;
-        FechaRevision = null;
-        MotivoRechazo = null;
-    }
-
-    /// <summary>
-    /// Las condiciones para enviar que no dependen del cálculo: borrador activo con renglones, destino, motivo y responsable.
-    /// Se verifican antes de calcular para no gastar el cálculo en un ensamble que no puede enviarse.
-    /// </summary>
-    public void VerificarEnviable()
-    {
-        if (Debaja != null)
-            throw new ReglaNegocioException("El ensamble fue eliminado y no se puede enviar a revisión.");
-        if (Estado == EstadoEnsamblePos.Aplicado)
-            throw new ReglaNegocioException("El ensamble ya fue aplicado.");
-        if (Estado == EstadoEnsamblePos.EnRevision)
-            throw new ReglaNegocioException("El ensamble ya está en revisión.");
-
-        VerificarAplicable();
-        if (IdResponsable is null)
-            throw new ReglaNegocioException("Debe indicar el responsable para enviar a revisión.");
-    }
-
-    /// <summary>El destino devuelve el ensamble a la cafetería con el motivo, y vuelve a ser un borrador editable.</summary>
-    public void Rechazar(string? motivo, string idUsuarioRevision, int? idUsuarioMix4Revision, DateTime fecha)
-    {
-        AsegurarEnRevision();
-        AsegurarRevisorDistintoDelCreador(idUsuarioRevision);
-
-        var texto = motivo?.Trim() ?? string.Empty;
-        if (texto.Length == 0)
-            throw new ReglaNegocioException("Debe indicar el motivo del rechazo.");
-        if (texto.Length > MaximoMotivoRechazo)
-            throw new ReglaNegocioException($"El motivo del rechazo no puede tener más de {MaximoMotivoRechazo} caracteres.");
-
-        Estado = EstadoEnsamblePos.Borrador;
-        IdUsuarioRevision = idUsuarioRevision;
-        IdUsuarioMix4Revision = idUsuarioMix4Revision;
-        FechaRevision = fecha;
-        MotivoRechazo = texto;
+        AplicadoAutomatico = false;
         FechaProximoIntento = null;
-    }
-
-    /// <summary>Un intento de auto-aplicación falló: el siguiente es a la hora límite del día siguiente, sin límite de intentos.</summary>
-    public void PosponerAutoAplicacion(DateTime fecha, TimeOnly horaLimite)
-    {
-        AsegurarEnRevision();
-        FechaProximoIntento = PlazoRevision.Vencimiento(fecha, horaLimite);
-    }
-
-    /// <summary>
-    /// Quien valida o auto-aplica verifica primero el estado: sobre un borrador, un aplicado o un eliminado el mensaje debe decir
-    /// eso y no otra regla que se incumpla.
-    /// </summary>
-    public void VerificarEnRevisionParaAplicar()
-    {
-        if (Debaja != null)
-            throw new ReglaNegocioException("El ensamble fue eliminado y no se puede aplicar.");
-        if (Estado == EstadoEnsamblePos.Aplicado)
-            throw new ReglaNegocioException("El ensamble ya fue aplicado.");
-        if (Estado != EstadoEnsamblePos.EnRevision)
-            throw new ReglaNegocioException("El ensamble no está en revisión: debe enviarse a revisión antes de aplicarse.");
-    }
-
-    private void AsegurarEnRevision()
-    {
-        if (Estado != EstadoEnsamblePos.EnRevision)
-            throw new ReglaNegocioException("El ensamble no está en revisión.");
-    }
-
-    private void AsegurarRevisorDistintoDelCreador(string idUsuarioRevision)
-    {
-        if (string.Equals(IdUsuario, idUsuarioRevision, StringComparison.OrdinalIgnoreCase))
-            throw new ReglaNegocioException("Quien creó el ensamble no puede validarlo ni rechazarlo.");
     }
 
     private void AsegurarBorrador()
@@ -369,7 +318,7 @@ public class EnsamblePos
             throw new ReglaNegocioException("El ensamble fue eliminado y no se puede modificar.");
         if (Estado == EstadoEnsamblePos.Aplicado)
             throw new ReglaNegocioException("El ensamble ya fue aplicado y no se puede modificar.");
-        if (Estado == EstadoEnsamblePos.EnRevision)
-            throw new ReglaNegocioException("El ensamble está en revisión y no se puede modificar.");
+        if (Estado == EstadoEnsamblePos.Completado)
+            throw new ReglaNegocioException("El ensamble está completado y no se puede modificar.");
     }
 }

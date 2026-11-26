@@ -40,8 +40,6 @@ public class ApiFactory(BaseDatosFixture fixture, IReadOnlyDictionary<string, st
                 ["Jwt:Issuer"] = TokenPruebas.Issuer,
                 ["Jwt:Audience"] = TokenPruebas.Audience,
                 ["MediatR:LicenseKey"] = "test-license-key",
-                // La auto-aplicación se prueba llamando al ciclo; el hilo de fondo no corre en las demás pruebas.
-                ["EnsamblePos:AutoAplicacion:Habilitada"] = "false",
                 ["EnsamblePos:UsuarioSistema"] = TokenPruebas.UsuarioSistemaId
             };
             foreach (var par in entidades ?? EntidadesPorDefecto)

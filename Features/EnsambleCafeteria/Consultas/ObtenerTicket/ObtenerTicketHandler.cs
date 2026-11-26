@@ -18,6 +18,17 @@ public class ObtenerTicketHandler(IMediator mediator, IConfiguration configurati
     {
         var detalle = await mediator.Send(new ObtenerDetalleQuery(request.IdEnsamblePos), ct);
 
+        if (!string.Equals(detalle.Estado, nameof(Domain.EnsamblePos.EstadoEnsamblePos.Completado), StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(detalle.Estado, nameof(Domain.EnsamblePos.EstadoEnsamblePos.Aplicado), StringComparison.OrdinalIgnoreCase))
+        {
+            throw new Domain.Comun.ReglaNegocioException("Solo se pueden imprimir ensambles completados o aplicados.");
+        }
+
+        if (detalle.IdResponsable is null)
+        {
+            throw new Domain.Comun.ReglaNegocioException("Solo se pueden imprimir ensambles con responsable asignado.");
+        }
+
         var ancho = LeerAncho();
         return new TicketDto(ancho, FormateadorTicket.Formatear(detalle, ancho, LeerEncabezado()));
     }

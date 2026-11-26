@@ -102,9 +102,17 @@ public class AplicarTests
     public void VerificarCalculo_no_aplicable_sin_faltantes_lanza_ReglaNegocioException_con_los_motivos()
     {
         var calculo = CalculadoraEnsamble.Calcular(1, new EntradaCalculo(
-            [Item(80030, 7)],
-            new Dictionary<int, FormulacionArticulo> { [80030] = Formula(Insumo(80031, "insumo", 1.00000m, 1.00000m)) },
-            new Dictionary<int, ArticuloCatalogo> { [80030] = Articulo(80030, "Plato") },
+            [Item(80030, 1), Item(80032, 1)],
+            new Dictionary<int, FormulacionArticulo>
+            {
+                [80030] = Formula(Insumo(80031, "insumo", 1.00000m, 1.00000m)),
+                [80032] = Formula(Insumo(80031, "insumo", 1.00000m, 2.00000m)),
+            },
+            new Dictionary<int, ArticuloCatalogo>
+            {
+                [80030] = Articulo(80030, "Plato"),
+                [80032] = Articulo(80032, "Plato B"),
+            },
             Existencias((80031, 5.00000m))));
         calculo.Faltantes.ShouldBeEmpty();
         calculo.EsAplicable.ShouldBeFalse();
@@ -141,7 +149,7 @@ public class AplicarTests
         doc.EnviarYAplicar(CalculoAplicable(), new MovimientosAplicados(1, 2, 3, 4, 5, 6), FechaAplicacion, idResponsable: 98001);
 
         var ex = Should.Throw<ReglaNegocioException>(() =>
-            doc.Aplicar(CalculoAplicable(), new MovimientosAplicados(6, 7, 8, 9, 10, 6), FechaAplicacion.AddHours(1), idResponsable: 98001, idUsuarioRevision: Usuarios.Revisor));
+            doc.Aplicar(CalculoAplicable(), new MovimientosAplicados(6, 7, 8, 9, 10, 6), FechaAplicacion.AddHours(1), idResponsable: 98001, idUsuarioAplico: UsuarioFijo));
 
         ex.Message.ShouldBe("El ensamble ya fue aplicado.");
         doc.IdEgreso.ShouldBe(1);
@@ -155,7 +163,7 @@ public class AplicarTests
         var calculo = CalculadoraEnsamble.Calcular(ParqueCentral.Id, EnsamblePos1052.Entrada(ParqueCentral.Existencias));
 
         Should.Throw<FaltanteExistenciasException>(() =>
-            doc.Aplicar(calculo, new MovimientosAplicados(1, 2, 3, 4, 5, 6), FechaAplicacion, idResponsable: 98001, idUsuarioRevision: Usuarios.Revisor));
+            doc.Aplicar(calculo, new MovimientosAplicados(1, 2, 3, 4, 5, 6), FechaAplicacion, idResponsable: 98001, idUsuarioAplico: UsuarioFijo));
 
         doc.Estado.ShouldBe(EstadoEnsamblePos.Borrador);
         doc.FechaAplicado.ShouldBeNull();
@@ -168,7 +176,7 @@ public class AplicarTests
         var doc = EnsamblePosConDestino(destino: null);
 
         Should.Throw<ReglaNegocioException>(() =>
-            doc.Aplicar(CalculoAplicable(), new MovimientosAplicados(1, 2, 3, 4, 5, 6), FechaAplicacion, idResponsable: 98001, idUsuarioRevision: Usuarios.Revisor));
+            doc.Aplicar(CalculoAplicable(), new MovimientosAplicados(1, 2, 3, 4, 5, 6), FechaAplicacion, idResponsable: 98001, idUsuarioAplico: UsuarioFijo));
 
         doc.Estado.ShouldBe(EstadoEnsamblePos.Borrador);
     }

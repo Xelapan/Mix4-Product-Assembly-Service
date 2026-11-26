@@ -43,8 +43,14 @@ public record DetalleEnsamblePosDto
     /// <summary>Quien envió el ensamble a revisión y cuándo; <c>null</c> si nunca se envió.</summary>
     public string? UsuarioEnvio { get; init; }
     public DateTime? FechaEnvio { get; init; }
+    public string? UsuarioAplico { get; init; }
+    public string? UsuarioCompletado { get; init; }
+    public DateTime? FechaCompletado { get; init; }
+    public string? EstadoRevision { get; init; }
+    public string? TipoMotivoRevision { get; init; }
+    public string? TipoMotivoRevisionEtiqueta { get; init; }
 
-    /// <summary>Quien lo validó o rechazó y cuándo; «Sistema» si se aplicó automáticamente.</summary>
+    /// <summary>Quien lo revisó (aceptó u observó) y cuándo.</summary>
     public string? UsuarioRevision { get; init; }
     public DateTime? FechaRevision { get; init; }
 
@@ -108,6 +114,11 @@ public sealed class DetalleEnsamblePosFila
     public DateTime? FechaAplicado { get; set; }
     public string? IdUsuarioEnvio { get; set; }
     public DateTime? FechaEnvio { get; set; }
+    public string? IdUsuarioAplico { get; set; }
+    public string? IdUsuarioCompletado { get; set; }
+    public DateTime? FechaCompletado { get; set; }
+    public EstadoRevision EstadoRevision { get; set; }
+    public TipoMotivoRevision? TipoMotivoRevision { get; set; }
     public string? IdUsuarioRevision { get; set; }
     public DateTime? FechaRevision { get; set; }
     public string? MotivoRechazo { get; set; }
@@ -116,6 +127,8 @@ public sealed class DetalleEnsamblePosFila
     public List<RenglonDetalleFila> Renglones { get; set; } = [];
 
     public string? UsuarioEnvio { get; set; }
+    public string? UsuarioAplico { get; set; }
+    public string? UsuarioCompletado { get; set; }
     public string? UsuarioRevision { get; set; }
     public string Bodega { get; set; } = string.Empty;
     public string Usuario { get; set; } = string.Empty;

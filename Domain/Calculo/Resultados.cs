@@ -49,19 +49,28 @@ public sealed record Cuadre(
     int NumeroItemsFormulados,
     bool Cuadra)
 {
-    /// <summary>Tolerancia por ítem con fórmula: un cienmilésimo.</summary>
-    private const decimal ToleranciaPorItem = 0.00001m;
+    /// <summary>Tolerancia base por ítem con fórmula (redondeo de consolidación y cantidad fraccionaria): un cienmilésimo.</summary>
+    private const decimal ToleranciaBasePorItem = 0.00001m;
+
+    /// <summary>Error máximo de redondeo A5 del costo unitario (0.5 × 10⁻⁵) por unidad del ítem.</summary>
+    private const decimal ToleranciaPorUnidad = 0.000005m;
+
+    private static decimal ToleranciaDe(ItemEnsamblado item) =>
+        item.Cantidad.Valor == 1m
+            ? ToleranciaBasePorItem
+            : ToleranciaBasePorItem + ToleranciaPorUnidad * item.Cantidad.Valor;
 
     /// <summary>
     /// Solo cuentan los ítems <see cref="EstadoItem.ConFormula"/>. Diferencia = A5(|MP − Formulado|);
-    /// Tolerancia = 0.00001 × N; Cuadra = Diferencia ≤ Tolerancia.
+    /// Tolerancia por ítem = 0.00001 cuando Cantidad == 1, o 0.00001 + 0.000005 × Cantidad en caso contrario;
+    /// Cuadra = Diferencia ≤ Tolerancia.
     /// </summary>
     public static Cuadre Verificar(Monto totalMateriasPrimas, IEnumerable<ItemEnsamblado> items)
     {
         var formulados = items.Where(i => i.Estado == EstadoItem.ConFormula).ToList();
         var totalFormulado = formulados.Aggregate(Monto.Cero, (suma, i) => suma + i.Monto);
         var diferencia = new Monto(Math.Abs(totalMateriasPrimas.Valor - totalFormulado.Valor));
-        var tolerancia = new Monto(ToleranciaPorItem * formulados.Count);
+        var tolerancia = new Monto(formulados.Sum(ToleranciaDe));
 
         return new Cuadre(totalMateriasPrimas, totalFormulado, diferencia, tolerancia, formulados.Count,
             Cuadra: diferencia.Valor <= tolerancia.Valor);

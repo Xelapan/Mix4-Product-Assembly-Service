@@ -10,15 +10,12 @@ public sealed record HistorialRevisionItemDto
     public string Bodega { get; init; } = string.Empty;
     public DateTime Fecha { get; init; }
     public DateTime? FechaAplicado { get; init; }
+    public DateTime? FechaCompletado { get; init; }
     public string IdUsuarioMix3 { get; init; } = string.Empty;
     public int? IdUsuarioMix4 { get; init; }
     public string Usuario { get; init; } = string.Empty;
-    public string? UsuarioEnvio { get; init; }
-    public DateTime? FechaEnvio { get; init; }
-    public string? UsuarioRevision { get; init; }
-    public DateTime? FechaRevision { get; init; }
-    public string? MotivoRechazo { get; init; }
-    public bool AplicadoAutomatico { get; init; }
+    public string? UsuarioAplico { get; init; }
+    public string? UsuarioCompletado { get; init; }
     public int? IdMotivo { get; init; }
     public string? Motivo { get; init; }
     public int? IdDestino { get; init; }
@@ -38,13 +35,12 @@ public sealed record HistorialRevisionItemDto
 }
 
 public sealed record ResumenHistorialRevisionDto(
+    int TotalEnsambles,
+    int TotalCompletados,
     int TotalAplicados,
-    int TotalValidados,
-    int TotalAutoAplicados,
-    int TotalRechazados,
     decimal CostoAplicado)
 {
-    public static ResumenHistorialRevisionDto Vacio { get; } = new(0, 0, 0, 0, 0m);
+    public static ResumenHistorialRevisionDto Vacio { get; } = new(0, 0, 0, 0m);
 }
 
 public sealed record ListadoHistorialRevisionDto(
@@ -62,14 +58,11 @@ public sealed class HistorialRevisionFila
     public int IdBodega { get; set; }
     public DateTime Fecha { get; set; }
     public DateTime? FechaAplicado { get; set; }
+    public DateTime? FechaCompletado { get; set; }
     public string IdUsuario { get; set; } = string.Empty;
     public int? IdUsuarioMix4 { get; set; }
-    public string? IdUsuarioEnvio { get; set; }
-    public DateTime? FechaEnvio { get; set; }
-    public string? IdUsuarioRevision { get; set; }
-    public DateTime? FechaRevision { get; set; }
-    public string? MotivoRechazo { get; set; }
-    public bool AplicadoAutomatico { get; set; }
+    public string? IdUsuarioAplico { get; set; }
+    public string? IdUsuarioCompletado { get; set; }
     public EstadoEnsamblePos Estado { get; set; }
     public Motivo? Motivo { get; set; }
     public BodegaDestino? Destino { get; set; }
@@ -84,8 +77,8 @@ public sealed class HistorialRevisionFila
 
     public string Bodega { get; set; } = string.Empty;
     public string Usuario { get; set; } = string.Empty;
-    public string? UsuarioEnvio { get; set; }
-    public string? UsuarioRevision { get; set; }
+    public string? UsuarioAplico { get; set; }
+    public string? UsuarioCompletado { get; set; }
     public string? DestinoNombre { get; set; }
     public string? MotivoNombre { get; set; }
     public string? ResponsableNombre { get; set; }

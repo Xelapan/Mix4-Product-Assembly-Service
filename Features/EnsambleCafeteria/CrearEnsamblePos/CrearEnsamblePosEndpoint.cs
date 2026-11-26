@@ -1,7 +1,4 @@
 using MediatR;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Routing;
 using mix4_product_assembly_service.Common.Discovery;
 
 namespace mix4_product_assembly_service.Features.EnsambleCafeteria.CrearEnsamblePos;
@@ -12,11 +9,10 @@ public class CrearEnsamblePosEndpoint : IFeatureModule
     {
         app.MapPost("/pos", async (CrearEnsamblePosRequest request, IMediator mediator) =>
         {
-            var command = new CrearEnsamblePosCommand(request.IdBodega, request.CodigoEmpleado);
-            var id = await mediator.Send(command);
+            var id = await mediator.Send(new CrearEnsamblePosCommand(request.IdBodega));
             return Results.Created($"/api/ensambles/pos/{id}", new { idEnsamblePos = id });
         });
     }
 }
 
-public sealed record CrearEnsamblePosRequest(int IdBodega, string? CodigoEmpleado = null);
+public sealed record CrearEnsamblePosRequest(int IdBodega);

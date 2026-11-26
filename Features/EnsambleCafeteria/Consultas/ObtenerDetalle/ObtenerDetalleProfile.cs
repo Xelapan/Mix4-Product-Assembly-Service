@@ -1,4 +1,5 @@
 ﻿using AutoMapper;
+using mix4_product_assembly_service.Domain.EnsamblePos;
 
 namespace mix4_product_assembly_service.Features.EnsambleCafeteria.Consultas.ObtenerDetalle;
 
@@ -16,6 +17,12 @@ public class ObtenerDetalleProfile : Profile
             .ForMember(d => d.Responsable, o => o.MapFrom(s => s.ResponsableNombre))
             .ForMember(d => d.FechaLimite, o => o.MapFrom(s => s.FechaProximoIntento))
             .ForMember(d => d.Estado, o => o.MapFrom(s => s.Estado.ToString()))
+            .ForMember(d => d.EstadoRevision, o => o.MapFrom(s =>
+                s.Estado == EstadoEnsamblePos.Aplicado || s.Estado == EstadoEnsamblePos.Completado
+                    ? s.EstadoRevision.ToString()
+                    : null))
+            .ForMember(d => d.TipoMotivoRevision, o => o.MapFrom(s => s.TipoMotivoRevision.HasValue ? s.TipoMotivoRevision.Value.ToString() : null))
+            .ForMember(d => d.TipoMotivoRevisionEtiqueta, o => o.MapFrom(s => s.TipoMotivoRevision.HasValue ? TipoMotivoRevisionTexto.Etiqueta(s.TipoMotivoRevision.Value) : null))
             .ForMember(d => d.Observaciones, o => o.MapFrom(s => s.ObservacionFinal))
             .ForMember(d => d.ObservacionTexto, o => o.MapFrom(s => s.ObservacionTexto));
 

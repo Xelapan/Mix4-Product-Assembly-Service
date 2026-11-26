@@ -46,6 +46,14 @@ public class ListarEnsamblesPosHandler(
             ensamblesPos = ensamblesPos.Where(d => d.Estado == estado);
         }
 
+        if (!string.IsNullOrEmpty(request.EstadoRevision))
+        {
+            var estadoRev = Enum.Parse<EstadoRevision>(request.EstadoRevision, ignoreCase: true);
+            ensamblesPos = ensamblesPos.Where(d =>
+                (d.Estado == EstadoEnsamblePos.Aplicado || d.Estado == EstadoEnsamblePos.Completado)
+                && d.EstadoRevision == estadoRev);
+        }
+
         if (request.IdEnsamblePos is { } idEnsamblePos)
             ensamblesPos = ensamblesPos.Where(d => d.IdEnsamblePos == idEnsamblePos);
 
@@ -112,7 +120,15 @@ public class ListarEnsamblesPosHandler(
             IdRecepcion = d.IdRecepcion,
             IdEntrega = d.IdEntrega,
             IdMovimientoMotivo = d.IdMovimientoMotivo,
-            IdResponsable = d.IdResponsable
+            IdResponsable = d.IdResponsable,
+            EstadoRevision = d.EstadoRevision,
+            TipoMotivoRevision = d.TipoMotivoRevision,
+            MotivoRechazo = d.MotivoRechazo,
+            IdUsuarioRevision = d.IdUsuarioRevision,
+            FechaRevision = d.FechaRevision,
+            IdUsuarioAplico = d.IdUsuarioAplico,
+            FechaCompletado = d.FechaCompletado,
+            IdUsuarioCompletado = d.IdUsuarioCompletado
         });
 
         if (request.RenglonesMin is { } renglonesMin)
@@ -221,17 +237,22 @@ public class ListarEnsamblesPosHandler(
     /// </summary>
     private static async Task<ResumenListadoDto> ResumirAsync(IQueryable<EnsamblePosListadoFila> filas, CancellationToken ct)
     {
-        var porEstado = await filas
+        var grupos = await filas
             .GroupBy(f => f.Estado)
-            .Select(g => new { Estado = g.Key, Total = g.Count(), Costo = g.Sum(f => f.Costo ?? 0m) })
+            .Select(g => new
+            {
+                Estado = g.Key,
+                Total = g.Count(),
+                Costo = g.Sum(f => f.Costo ?? 0m)
+            })
             .ToListAsync(ct);
 
-        var aplicados = porEstado.FirstOrDefault(g => g.Estado == EstadoEnsamblePos.Aplicado);
+        var aplicados = grupos.FirstOrDefault(g => g.Estado == EstadoEnsamblePos.Aplicado);
         return new ResumenListadoDto(
-            TotalBorradores: porEstado.FirstOrDefault(g => g.Estado == EstadoEnsamblePos.Borrador)?.Total ?? 0,
+            TotalBorradores: grupos.FirstOrDefault(g => g.Estado == EstadoEnsamblePos.Borrador)?.Total ?? 0,
             TotalAplicados: aplicados?.Total ?? 0,
             CostoAplicado: Redondeo.A5(aplicados?.Costo ?? 0m),
-            TotalEnRevision: porEstado.FirstOrDefault(g => g.Estado == EstadoEnsamblePos.EnRevision)?.Total ?? 0);
+            TotalCompletados: grupos.FirstOrDefault(g => g.Estado == EstadoEnsamblePos.Completado)?.Total ?? 0);
     }
 
     /// <summary>Hace literales los comodines de LIKE del texto buscado, con <c>\</c> como carácter de escape.</summary>
@@ -256,7 +277,8 @@ public class ListarEnsamblesPosHandler(
         var idsMotivo = pagina.Where(f => f.Motivo is not null).Select(f => (int)f.Motivo!.Valor).Distinct().ToList();
         var motivos = await NombresConsulta.MotivosAsync(db, idsMotivo, ct);
 
-        var usuarios = await NombresConsulta.UsuariosAsync(db, pagina.Select(f => f.IdUsuario), ct);
+        var usuarios = await NombresConsulta.UsuariosAsync(db,
+            pagina.SelectMany(f => new[] { f.IdUsuario, f.IdUsuarioRevision, f.IdUsuarioAplico, f.IdUsuarioCompletado }).OfType<string>(), ct);
 
         var idsResponsable = pagina.Where(f => f.IdResponsable is not null).Select(f => f.IdResponsable!.Value).Distinct().ToList();
         var responsables = await NombresConsulta.ResponsablesAsync(db, idsResponsable, ct);
@@ -269,6 +291,9 @@ public class ListarEnsamblesPosHandler(
                 ? null
                 : motivos.GetValueOrDefault((int)fila.Motivo.Valor) ?? fila.Motivo.Nombre;
             fila.Usuario = NombresConsulta.NombreUsuario(usuarios, fila.IdUsuario);
+            fila.UsuarioRevision = fila.IdUsuarioRevision is null ? null : NombresConsulta.NombreUsuario(usuarios, fila.IdUsuarioRevision);
+            fila.UsuarioAplico = fila.IdUsuarioAplico is null ? null : NombresConsulta.NombreUsuario(usuarios, fila.IdUsuarioAplico);
+            fila.UsuarioCompletado = fila.IdUsuarioCompletado is null ? null : NombresConsulta.NombreUsuario(usuarios, fila.IdUsuarioCompletado);
             fila.ResponsableNombre = fila.IdResponsable is { } idResponsable ? responsables.GetValueOrDefault(idResponsable) : null;
         }
     }

@@ -74,7 +74,7 @@ public class AplicarEnsamblePosTests(BaseDatos004Fixture fixture)
         egreso.TotalCosto.ShouldBe(90.27025m);
         egreso.TotalPrecio.ShouldBe(20.53600m);
         egreso.Estado.ShouldBe(1);
-        egreso.IdUsuario.ShouldBe(Guid.Parse(TokenPruebas.RevisorId));
+        egreso.IdUsuario.ShouldBe(Guid.Parse(TokenPruebas.UsuarioAId));
         egreso.Fecha.Date.ShouldBe(HoyEnGuatemala());
         egreso.Observaciones.ShouldBe(observacion);
 
@@ -85,7 +85,7 @@ public class AplicarEnsamblePosTests(BaseDatos004Fixture fixture)
         ingreso.TotalCosto.ShouldBe(90.27024m);
         ingreso.TotalPrecio.ShouldBe(418.00000m);
         ingreso.Estado.ShouldBe(1);
-        ingreso.IdUsuario.ShouldBe(Guid.Parse(TokenPruebas.RevisorId));
+        ingreso.IdUsuario.ShouldBe(Guid.Parse(TokenPruebas.UsuarioAId));
         ingreso.Observaciones.ShouldBe(observacion);
 
         var detalleIngreso = (await ConsultasAplicar.DetalleAsync(Cs, ingreso.IdMovInventario)).ToDictionary(d => d.IdArticulo);
@@ -125,7 +125,7 @@ public class AplicarEnsamblePosTests(BaseDatos004Fixture fixture)
             m.TotalCosto.ShouldBe(90.27024m);
             m.TotalPrecio.ShouldBe(418.00000m);
             m.Estado.ShouldBe(1);
-            m.IdUsuario.ShouldBe(Guid.Parse(TokenPruebas.RevisorId));
+            m.IdUsuario.ShouldBe(Guid.Parse(TokenPruebas.UsuarioAId));
             m.Observaciones.ShouldBe(observacion);
             (await ConsultasAplicar.DetalleAsync(Cs, m.IdMovInventario)).ShouldBe(
                 await ConsultasAplicar.DetalleAsync(Cs, ingreso.IdMovInventario));
@@ -269,7 +269,7 @@ public class AplicarEnsamblePosTests(BaseDatos004Fixture fixture)
         motivo.TotalCosto.ShouldBe(90.27024m);
         motivo.TotalPrecio.ShouldBe(418.00000m);
         motivo.Estado.ShouldBe(1);
-        motivo.IdUsuario.ShouldBe(Guid.Parse(TokenPruebas.RevisorId));
+        motivo.IdUsuario.ShouldBe(Guid.Parse(TokenPruebas.UsuarioAId));
         motivo.Observaciones.ShouldBe(recepcion.Observaciones);
         (await ConsultasAplicar.DetalleAsync(Cs, motivo.IdMovInventario)).ShouldBe(
             await ConsultasAplicar.DetalleAsync(Cs, recepcion.IdMovInventario));
@@ -375,8 +375,7 @@ public class AplicarEnsamblePosTests(BaseDatos004Fixture fixture)
 
         respuesta.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity, await respuesta.Content.ReadAsStringAsync());
         (await Verificacion.SumaVerificacionAsync(Cs)).ShouldBe(antes);
-        // El motivo se verifica al aplicar: el envío procede y el ensamble sigue En revisión sin movimientos.
-        (await ConsultasAplicar.EnsamblePosAsync(Cs, idEnsamblePos)).Estado.ShouldBe((byte)2);
+        (await ConsultasAplicar.EnsamblePosAsync(Cs, idEnsamblePos)).Estado.ShouldBe((byte)0);
     }
 
     [Fact]
@@ -402,8 +401,7 @@ public class AplicarEnsamblePosTests(BaseDatos004Fixture fixture)
             (await Verificacion.SumaVerificacionAsync(Cs)).ShouldBe(antes);
             (await ConsultasAplicar.MovimientosDeEnsamblePosAsync(Cs, idEnsamblePos)).ShouldBeEmpty();
             var ensamblePos = await ConsultasAplicar.EnsamblePosAsync(Cs, idEnsamblePos);
-            // Se revierten los movimientos; el ensamble sigue En revisión, sin ningún movimiento ni número guardado.
-        ensamblePos.Estado.ShouldBe((byte)2);
+            ensamblePos.Estado.ShouldBe((byte)0);
             ensamblePos.IdMovimientoMotivo.ShouldBeNull();
         }
         finally
@@ -471,7 +469,7 @@ public class AplicarEnsamblePosTests(BaseDatos004Fixture fixture)
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
-    public async Task Aplicar_sin_responsable_guardado_responde_422_al_enviar_y_no_escribe_nada(string? codigo)
+    public async Task Aplicar_borrador_sin_codigo_de_responsable_responde_422_y_no_escribe_nada(string? codigo)
     {
         await Siembra1052.ExistenciasEsperanzaAsync(Cs);
         var idEnsamblePos = await Siembra1052.EnsamblePos1052Async(Cs, Esperanza, TokenPruebas.UsuarioAId, Gth);
@@ -482,60 +480,50 @@ public class AplicarEnsamblePosTests(BaseDatos004Fixture fixture)
         var respuesta = await client.AplicarAsync(idEnsamblePos, codigo);
 
         respuesta.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity, await respuesta.Content.ReadAsStringAsync());
-        (await Json(respuesta)).GetProperty("detail").GetString().ShouldBe("Debe indicar el responsable para enviar a revisión.");
         (await Verificacion.SumaVerificacionAsync(Cs)).ShouldBe(antes);
         (await ConsultasAplicar.MovimientosDeEnsamblePosAsync(Cs, idEnsamblePos)).ShouldBeEmpty();
         (await ConsultasAplicar.EnsamblePosAsync(Cs, idEnsamblePos)).Estado.ShouldBe((byte)0);
     }
 
     [Fact]
-    public async Task Aplicar_sin_codigo_usa_el_responsable_guardado_en_el_borrador()
+    public async Task Completar_con_faltantes_exige_responsable_pasa_a_Completado_y_aplica_luego_sin_pedir_codigo_de_nuevo()
     {
         await Siembra1052.ExistenciasEsperanzaAsync(Cs);
+        await Siembra1052.FijarExistenciaAsync(Cs, Esperanza, Domain.Tests.Datos.EnsamblePos1052.PanQ050, 0m);
         var idEnsamblePos = await Siembra1052.EnsamblePos1052Async(Cs, Esperanza, TokenPruebas.UsuarioAId, Gth);
-        await ConsultasAplicar.AsignarResponsableAsync(Cs, idEnsamblePos, 98005);
         using var factory = new ApiFactoryAplicar(fixture);
         using var client = Cliente(factory, TokenPruebas.GenerarTokenUsuarioA());
 
-        var respuesta = await client.AplicarAsync(idEnsamblePos, null);
+        var sinResponsable = await client.CompletarAsync(idEnsamblePos, null);
+        sinResponsable.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
 
-        respuesta.StatusCode.ShouldBe(HttpStatusCode.OK, await respuesta.Content.ReadAsStringAsync());
-        (await ConsultasAplicar.IdResponsableAsync(Cs, idEnsamblePos)).ShouldBe(98005);
-        (await Json(respuesta)).GetProperty("responsable").GetProperty("idEntidad").GetInt32().ShouldBe(98005);
-    }
+        var completar = await client.CompletarAsync(idEnsamblePos, AplicarHttp.CodigoValido);
+        completar.StatusCode.ShouldBe(HttpStatusCode.NoContent, await completar.Content.ReadAsStringAsync());
+        (await ConsultasAplicar.EnsamblePosAsync(Cs, idEnsamblePos)).Estado.ShouldBe((byte)3);
+        (await ConsultasAplicar.IdResponsableAsync(Cs, idEnsamblePos)).ShouldBe(AplicarHttp.IdResponsableValido);
 
-    [Fact]
-    public async Task Aplicar_con_un_codigo_reemplaza_al_responsable_guardado()
-    {
         await Siembra1052.ExistenciasEsperanzaAsync(Cs);
-        var idEnsamblePos = await Siembra1052.EnsamblePos1052Async(Cs, Esperanza, TokenPruebas.UsuarioAId, Gth);
-        await ConsultasAplicar.AsignarResponsableAsync(Cs, idEnsamblePos, 98005);
-        using var factory = new ApiFactoryAplicar(fixture);
-        using var client = Cliente(factory, TokenPruebas.GenerarTokenUsuarioA());
-
-        var respuesta = await client.AplicarAsync(idEnsamblePos, AplicarHttp.CodigoValido);
-
-        respuesta.StatusCode.ShouldBe(HttpStatusCode.OK, await respuesta.Content.ReadAsStringAsync());
+        var aplicar = await client.AplicarAsync(idEnsamblePos, null);
+        aplicar.StatusCode.ShouldBe(HttpStatusCode.OK, await aplicar.Content.ReadAsStringAsync());
+        var fila = await ConsultasAplicar.EnsamblePosAsync(Cs, idEnsamblePos);
+        fila.Estado.ShouldBe((byte)1);
         (await ConsultasAplicar.IdResponsableAsync(Cs, idEnsamblePos)).ShouldBe(AplicarHttp.IdResponsableValido);
     }
 
     [Fact]
-    public async Task Aplicar_con_el_responsable_guardado_dado_de_baja_responde_422_y_no_escribe_nada()
+    public async Task Completar_con_existencias_suficientes_responde_422_y_sigue_en_borrador()
     {
         await Siembra1052.ExistenciasEsperanzaAsync(Cs);
         var idEnsamblePos = await Siembra1052.EnsamblePos1052Async(Cs, Esperanza, TokenPruebas.UsuarioAId, Gth);
-        await ConsultasAplicar.AsignarResponsableAsync(Cs, idEnsamblePos, 98002);
         using var factory = new ApiFactoryAplicar(fixture);
         using var client = Cliente(factory, TokenPruebas.GenerarTokenUsuarioA());
-        var antes = await Verificacion.SumaVerificacionAsync(Cs);
 
-        var respuesta = await client.AplicarAsync(idEnsamblePos, null);
+        var respuesta = await client.CompletarAsync(idEnsamblePos);
 
         respuesta.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity, await respuesta.Content.ReadAsStringAsync());
-        (await Verificacion.SumaVerificacionAsync(Cs)).ShouldBe(antes);
-        (await ConsultasAplicar.MovimientosDeEnsamblePosAsync(Cs, idEnsamblePos)).ShouldBeEmpty();
+        (await Json(respuesta)).GetProperty("detail").GetString()
+            .ShouldBe("Ya hay existencias suficientes; puede aplicar el ensamble directamente.");
         (await ConsultasAplicar.EnsamblePosAsync(Cs, idEnsamblePos)).Estado.ShouldBe((byte)0);
-        (await ConsultasAplicar.IdResponsableAsync(Cs, idEnsamblePos)).ShouldBe(98002);
     }
 
     private async Task EjecutarAsync(string sql)
@@ -698,8 +686,7 @@ public class AplicarEnsamblePosTests(BaseDatos004Fixture fixture)
         faltante.GetProperty("falta").GetDecimal().ShouldBe(24.00000m);
 
         (await Verificacion.SumaVerificacionAsync(Cs)).ShouldBe(antes);
-        // La existencia no se exige al enviar: el ensamble queda En revisión y el faltante se informa al validar.
-        (await ConsultasAplicar.EnsamblePosAsync(Cs, idEnsamblePos)).Estado.ShouldBe((byte)2);
+        (await ConsultasAplicar.EnsamblePosAsync(Cs, idEnsamblePos)).Estado.ShouldBe((byte)0);
     }
 
     [Fact]
@@ -726,15 +713,16 @@ public class AplicarEnsamblePosTests(BaseDatos004Fixture fixture)
     [Fact]
     public async Task Aplicar_con_el_costo_formulado_descuadrado_responde_422_con_el_motivo_y_no_escribe_nada()
     {
-        // Pollo ×6 con un único insumo de monto 0.00003: costo unitario A5(0.00003 / 6) = 0.00001, ingreso 0.00006
-        // contra egreso 0.00003; diferencia 0.00003 > tolerancia 0.00001 (verificado en DescuadreAplicacionTests).
+        // Pollo ×6 y PanConAjo ×6 compartiendo el insumo 80050 con distinto costo: Consolidar usa el primero (1.00000)
+        // → MP 2.00000 contra Formulado 3.00000; diferencia 1.00000 > tolerancia (verificado en DescuadreAplicacionTests).
         const int insumoSintetico = 80050;
         await Siembra1052.ExistenciasEsperanzaAsync(Cs);
         await Siembra1052.FijarExistenciaAsync(Cs, Esperanza, insumoSintetico, 100.00000m);
-        var idEnsamblePos = await Siembra1052.EnsambleSoloPolloAsync(Cs, Esperanza, TokenPruebas.UsuarioAId, Gth);
+        var idEnsamblePos = await Siembra1052.EnsamblePos1052Async(Cs, Esperanza, TokenPruebas.UsuarioAId, Gth);
         using var factory = new ApiFactoryAplicar(fixture, reemplazosFormulas: new Dictionary<int, FormulacionArticulo>
         {
-            [EnsamblePos1052.Pollo] = Fabrica.Formula(Fabrica.Insumo(insumoSintetico, "insumo sintetico", 0.00001m, 3.00000m)),
+            [EnsamblePos1052.Pollo] = Fabrica.Formula(Fabrica.Insumo(insumoSintetico, "insumo sintetico", 1.00000m, 1.00000m)),
+            [EnsamblePos1052.PanConAjo] = Fabrica.Formula(Fabrica.Insumo(insumoSintetico, "insumo sintetico", 1.00000m, 2.00000m)),
         });
         using var client = Cliente(factory, TokenPruebas.GenerarTokenUsuarioA());
         var antes = await Verificacion.SumaVerificacionAsync(Cs);
@@ -802,8 +790,7 @@ public class AplicarEnsamblePosTests(BaseDatos004Fixture fixture)
 
         var estados = new[] { (await ConsultasAplicar.EnsamblePosAsync(Cs, idA)).Estado,
                               (await ConsultasAplicar.EnsamblePosAsync(Cs, idB)).Estado };
-        // El que se aplicó queda Aplicado (1); el que no tuvo existencia sigue En revisión (2), a la espera de otro intento.
-        estados.OrderBy(e => e).ShouldBe([(byte)1, (byte)2]);
+        estados.OrderBy(e => e).ShouldBe([(byte)0, (byte)1]);
     }
 
     [Fact]
@@ -852,7 +839,7 @@ public class AplicarEnsamblePosTests(BaseDatos004Fixture fixture)
         var segunda = await Aplicar(client, idEnsamblePos);
 
         segunda.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity, await segunda.Content.ReadAsStringAsync());
-        (await Json(segunda)).GetProperty("detail").GetString().ShouldBe("El ensamble ya fue aplicado y no se puede modificar.");
+        (await Json(segunda)).GetProperty("detail").GetString().ShouldBe("El ensamble ya fue aplicado.");
         (await Verificacion.SumaVerificacionAsync(Cs)).ShouldBe(tras1);
     }
 
@@ -890,20 +877,18 @@ public class AplicarEnsamblePosTests(BaseDatos004Fixture fixture)
     }
 
     [Fact]
-    public async Task Validar_con_un_UserMix3Id_que_no_es_Guid_responde_403_y_no_escribe_nada()
+    public async Task Aplicar_con_un_UserMix3Id_que_no_es_Guid_responde_403_y_no_escribe_nada()
     {
         await Siembra1052.ExistenciasEsperanzaAsync(Cs);
         var idEnsamblePos = await Siembra1052.EnsamblePos1052Async(Cs, Esperanza, TokenPruebas.UsuarioAId, Gth);
-        var ahora = DateTime.Now;
-        await ConsultasAplicar.PonerEnRevisionAsync(Cs, idEnsamblePos, ahora, ahora.Date.AddDays(1).AddHours(18));
         using var factory = new ApiFactoryAplicar(fixture);
-        using var client = Cliente(factory, TokenPruebas.GenerarToken("no-es-guid", "x", null, TokenPruebas.RolRevision));
+        using var client = Cliente(factory, TokenPruebas.GenerarToken("no-es-guid", "x", null));
         var antes = await Verificacion.SumaVerificacionAsync(Cs);
 
-        var respuesta = await client.ValidarAsync(idEnsamblePos);
+        var respuesta = await Aplicar(client, idEnsamblePos);
 
         respuesta.StatusCode.ShouldBe(HttpStatusCode.Forbidden, await respuesta.Content.ReadAsStringAsync());
         (await Verificacion.SumaVerificacionAsync(Cs)).ShouldBe(antes);
-        (await ConsultasAplicar.EnsamblePosAsync(Cs, idEnsamblePos)).Estado.ShouldBe((byte)2);
+        (await ConsultasAplicar.EnsamblePosAsync(Cs, idEnsamblePos)).Estado.ShouldBe((byte)0);
     }
 }
