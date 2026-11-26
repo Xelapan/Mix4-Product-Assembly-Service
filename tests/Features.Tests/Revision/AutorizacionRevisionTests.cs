@@ -71,4 +71,21 @@ public class AutorizacionRevisionTests(BaseDatos004Fixture fixture)
             Autorizacion(scope, TokenPruebas.RevisorId, TokenPruebas.RolRevision).ValidarRolRevision());
         Should.NotThrow(() => Autorizacion(scope, TokenPruebas.RevisorId, "OTRO.Rol").ValidarRolRevision());
     }
+
+    [Fact]
+    public async Task Los_destinos_asignados_se_restringen_a_los_destinos_configurados()
+    {
+        using var factory = new ApiFactoryAplicar(fixture, entidades: new Dictionary<string, string?>
+        {
+            ["Origen:TiposEntidad:0"] = "4",
+            ["Origen:TiposEntidad:1"] = "5",
+            ["Destinos:Entidades:0"] = Gth.ToString()
+        });
+        using var scope = factory.Services.CreateScope();
+
+        var asignados = await Autorizacion(scope, TokenPruebas.RevisorId).ObtenerDestinosAsignadosAsync();
+
+        asignados.ShouldBe([Gth]);
+        asignados.ShouldNotContain(ParqueCentral);
+    }
 }

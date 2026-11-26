@@ -136,4 +136,28 @@ public class ListarHistorialRevisionTests(BaseDatos004Fixture fixture)
         (await soloGth.GetAsync("/api/ensambles/pos/revision/historial?fechaInicio=2026-11-01&fechaFin=2026-11-30&estado=Borrador"))
             .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
+
+    [Fact]
+    public async Task Historial_solo_incluye_bodegas_del_catalogo_de_destinos()
+    {
+        using var factory = new ApiFactoryAplicar(fixture, entidades: new Dictionary<string, string?>
+        {
+            ["Origen:TiposEntidad:0"] = "4",
+            ["Origen:TiposEntidad:1"] = "5",
+            ["Destinos:Entidades:0"] = Gth.ToString()
+        });
+        using var revisor = Cliente(factory, TokenPruebas.GenerarTokenRevisor());
+
+        var json = await ObtenerJsonAsync(await revisor.GetAsync(
+            "/api/ensambles/pos/revision/historial?fechaInicio=2026-11-01&fechaFin=2026-11-30"));
+
+        var destinosIds = json.GetProperty("destinosAsignados").EnumerateArray()
+            .Select(d => d.GetProperty("idEntidad").GetInt32())
+            .ToList();
+        destinosIds.ShouldBe([Gth]);
+        destinosIds.ShouldNotContain(ParqueCentral);
+
+        (await revisor.GetAsync($"/api/ensambles/pos/revision/historial?fechaInicio=2026-11-01&fechaFin=2026-11-30&destinos={ParqueCentral}"))
+            .StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
 }

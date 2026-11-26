@@ -156,7 +156,16 @@ public class AutorizacionCafeteria(
             .AsNoTracking()
             .ToListAsync(ct);
 
-        return filas.Select(f => f.IdEntidad).Distinct().ToList();
+        var idsSp = filas.Select(f => f.IdEntidad).Distinct().ToList();
+        if (idsSp.Count == 0)
+            return [];
+
+        return await db.Entidades
+            .AsNoTracking()
+            .Where(entidades.DestinoPermitido())
+            .Where(e => idsSp.Contains(e.IdEntidad))
+            .Select(e => e.IdEntidad)
+            .ToListAsync(ct);
     }
 
     public async Task<(int IdBodega, EstadoEnsamblePos Estado)> ValidarEnsamblePosParaHistorialRevisionAsync(
