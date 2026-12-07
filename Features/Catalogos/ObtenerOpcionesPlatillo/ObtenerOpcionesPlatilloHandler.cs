@@ -17,7 +17,7 @@ public class ObtenerOpcionesPlatilloHandler(
             .AsNoTracking()
             .FirstOrDefaultAsync(a => a.IdArticulo == request.IdPlatillo && a.Debaja == null, cancellationToken);
 
-        if (articulo == null || string.IsNullOrWhiteSpace(articulo.AliasPos) || articulo.IdCategoriaArticulo != 19)
+        if (articulo == null || articulo.IdCategoriaArticulo != 19)
         {
             throw new NoEncontradoException($"El platillo {request.IdPlatillo} no fue encontrado o no es un plato fuerte.");
         }
@@ -31,6 +31,11 @@ public class ObtenerOpcionesPlatilloHandler(
             throw new NoEncontradoException($"El platillo {request.IdPlatillo} no tiene fórmula autorizada.");
         }
 
+        if (string.IsNullOrWhiteSpace(articulo.AliasPos))
+        {
+            return [];
+        }
+
         var aliasPos = articulo.AliasPos.Trim();
 
         var tipos = await db.Set<TipoOpcionFila>()
@@ -40,7 +45,7 @@ public class ObtenerOpcionesPlatilloHandler(
 
         if (tipos.Count == 0)
         {
-            throw new NoEncontradoException($"El platillo {request.IdPlatillo} no tiene opciones configuradas.");
+            return [];
         }
 
         var opcionesPorTipo = new List<(TipoOpcionFila Tipo, List<OpcionFila> Filas)>();

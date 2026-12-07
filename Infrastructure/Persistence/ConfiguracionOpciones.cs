@@ -14,16 +14,21 @@ public class ConfiguracionOpciones(EnsambleCafDbContext db) : IConfiguracionOpci
             .AsNoTracking()
             .FirstOrDefaultAsync(a => a.IdArticulo == idPlatillo && a.Debaja == null, ct);
 
-        if (articulo == null || string.IsNullOrWhiteSpace(articulo.AliasPos))
+        if (articulo == null || articulo.IdCategoriaArticulo != 19)
         {
             return new ConfiguracionPlatillo(idPlatillo, false, new Dictionary<string, IReadOnlySet<int>>());
         }
 
-        var aliasPos = articulo.AliasPos.Trim();
-
         var tieneFormula = await db.Formulaciones
             .AsNoTracking()
             .AnyAsync(f => f.IdArticulo == idPlatillo && f.IdEstado == 4 && f.Debaja == null, ct);
+
+        if (string.IsNullOrWhiteSpace(articulo.AliasPos))
+        {
+            return new ConfiguracionPlatillo(idPlatillo, tieneFormula, new Dictionary<string, IReadOnlySet<int>>());
+        }
+
+        var aliasPos = articulo.AliasPos.Trim();
 
         var tipos = await db.Set<TipoOpcionFila>()
             .FromSql($"exec Pos_BusquedaOpcion @TipoBusqueda = 1, @idarticulo = {aliasPos}")

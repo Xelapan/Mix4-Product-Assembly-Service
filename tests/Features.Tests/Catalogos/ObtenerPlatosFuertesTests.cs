@@ -40,18 +40,18 @@ public class ObtenerPlatosFuertesTests : IClassFixture<BaseDatosFixture>
     [Fact]
     public async Task ObtenerPlatosFuertes_ConToken_DevuelvePlatosFuertesValidosYExcluyeSinFormulaYSinOpciones()
     {
-        // Asegurar que existe un platillo con fórmula pero sin opciones (80601)
+        // Asegurar que existe un platillo con fórmula pero sin opciones (80699)
         await using (var conn = new SqlConnection(_fixture.ConnectionString))
         {
             await conn.OpenAsync();
             await using var cmd = conn.CreateCommand();
             cmd.CommandText = @"
-                IF NOT EXISTS (SELECT 1 FROM dbo.Gen_Articulo WHERE IdArticulo = 80601)
+                IF NOT EXISTS (SELECT 1 FROM dbo.Gen_Articulo WHERE IdArticulo = 80699)
                 BEGIN
                     INSERT INTO dbo.Gen_Articulo (IdArticulo, Codigo, Nombre, AliasPos, IdCategoriaArticulo, Costo, Precio, Debaja)
-                    VALUES (80601, 'SinOpciones', 'Platillo Sin Opciones', '80601000-0000-0000-0000-000000000000', 19, 0, 30.00000, NULL);
+                    VALUES (80699, 'SinOpciones', 'Platillo Sin Opciones', '80699000-0000-0000-0000-000000000000', 19, 0, 30.00000, NULL);
                     INSERT INTO dbo.Pro_Formulacion (IdArticulo, IdEstado, Debaja)
-                    VALUES (80601, 4, NULL);
+                    VALUES (80699, 4, NULL);
                 END
             ";
             await cmd.ExecuteNonQueryAsync();
@@ -76,9 +76,9 @@ public class ObtenerPlatosFuertesTests : IClassFixture<BaseDatosFixture>
         p6508.ShouldNotBeNull();
         p6508.Precio.ShouldBe(55.00000m);
 
-        // Excluye platillo sin fórmula (80600) y platillo sin opciones (80601)
+        // Excluye platillo sin fórmula (80600) e incluye platillo con fórmula sin opciones (80699)
         platos.ShouldNotContain(p => p.IdArticulo == 80600);
-        platos.ShouldNotContain(p => p.IdArticulo == 80601);
+        platos.ShouldContain(p => p.IdArticulo == 80699);
     }
 
     private const string RutaPlatosFuertes = "/api/ensambles/catalogos/platos-fuertes";

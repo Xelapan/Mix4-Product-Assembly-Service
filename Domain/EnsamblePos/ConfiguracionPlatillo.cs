@@ -5,7 +5,7 @@ public sealed record ConfiguracionPlatillo(
     bool TieneFormulaAutorizada,
     IReadOnlyDictionary<string, IReadOnlySet<int>> OpcionesPorTipo)
 {
-    public bool EsPlatoFuerte => TieneFormulaAutorizada && OpcionesPorTipo.Count > 0;
+    public bool EsPlatoFuerte => TieneFormulaAutorizada;
 
     public bool PermiteOpcion(string idOpcionTipo, int idArticulo)
     {

@@ -31,11 +31,11 @@ public class ConfiguracionPlatilloTests
     }
 
     [Fact]
-    public void EsPlatoFuerte_SinTiposDeOpcion_DevuelveFalse()
+    public void EsPlatoFuerte_SinTiposDeOpcion_DevuelveTrue()
     {
         var config = new ConfiguracionPlatillo(15709, true, new Dictionary<string, IReadOnlySet<int>>());
 
-        config.EsPlatoFuerte.ShouldBeFalse();
+        config.EsPlatoFuerte.ShouldBeTrue();
     }
 
     [Fact]

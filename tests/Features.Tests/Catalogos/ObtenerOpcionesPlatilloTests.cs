@@ -86,6 +86,35 @@ public class ObtenerOpcionesPlatilloTests : IClassFixture<BaseDatosFixture>
     }
 
     [Fact]
+    public async Task ObtenerOpcionesPlatillo_PlatilloConFormulaSinOpciones_DevuelveListaVacia()
+    {
+        await using (var conn = new Microsoft.Data.SqlClient.SqlConnection(_fixture.ConnectionString))
+        {
+            await conn.OpenAsync();
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = @"
+                IF NOT EXISTS (SELECT 1 FROM dbo.Gen_Articulo WHERE IdArticulo = 80699)
+                BEGIN
+                    INSERT INTO dbo.Gen_Articulo (IdArticulo, Codigo, Nombre, AliasPos, IdCategoriaArticulo, Costo, Precio, Debaja)
+                    VALUES (80699, 'SinOpciones', 'Platillo Sin Opciones', '80699000-0000-0000-0000-000000000000', 19, 0, 30.00000, NULL);
+                    INSERT INTO dbo.Pro_Formulacion (IdArticulo, IdEstado, Debaja)
+                    VALUES (80699, 4, NULL);
+                END
+            ";
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        var client = CrearClienteAutenticado(TokenPruebas.GenerarTokenUsuarioA());
+
+        var response = await client.GetAsync("/api/ensambles/catalogos/platos-fuertes/80699/opciones");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var tipos = await response.Content.ReadFromJsonAsync<List<OpcionTipoDto>>();
+        tipos.ShouldNotBeNull();
+        tipos.ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task ObtenerOpcionesPlatillo_15709_Devuelve3TiposConOpciones()
     {
         await SembrarFormulasDeOpcionesAsync();

@@ -7,7 +7,7 @@ using mix4_product_assembly_service.Infrastructure.Persistence;
 namespace mix4_product_assembly_service.Features.Catalogos.ObtenerPlatosFuertes;
 
 /// <summary>
-/// Platos fuertes con fórmula autorizada y opciones POS, del nombre más corto al más largo. Sin texto de búsqueda
+/// Platos fuertes con fórmula autorizada (con o sin opciones POS), del nombre más corto al más largo. Sin texto de búsqueda
 /// devuelve los primeros <see cref="MaximoSinBuscar"/>; con texto, las primeras <see cref="MaximoConBuscar"/> coincidencias.
 /// </summary>
 public class ObtenerPlatosFuertesHandler(
@@ -25,8 +25,7 @@ public class ObtenerPlatosFuertesHandler(
         var platosFuertes = db.Articulos
             .AsNoTracking()
             .Where(a => a.Debaja == null && a.IdCategoriaArticulo == 19)
-            .Where(a => db.Formulaciones.Any(f => f.IdArticulo == a.IdArticulo && f.IdEstado == 4 && f.Debaja == null))
-            .Where(a => db.OpcionesPos.Any(o => o.IdArticuloPadre == a.AliasPos && o.Debaja == null));
+            .Where(a => db.Formulaciones.Any(f => f.IdArticulo == a.IdArticulo && f.IdEstado == 4 && f.Debaja == null));
 
         if (hayBusqueda)
             platosFuertes = platosFuertes.Where(a => a.Nombre!.Contains(texto!));
