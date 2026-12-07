@@ -17,7 +17,7 @@ namespace Features.Tests.Revision;
 [Collection("Aplicar")]
 public class AutorizacionRevisionTests(BaseDatos004Fixture fixture)
 {
-    private const int Esperanza = 59, ParqueCentral = 269, Gth = 70373;
+    private const int Esperanza = 59, ParqueCentral = 269, Gth = 70373, Direccion = 170;
 
     private sealed class UsuarioFalso(string idUsuarioMix3, params string[] roles) : IUsuarioActual
     {
@@ -87,5 +87,31 @@ public class AutorizacionRevisionTests(BaseDatos004Fixture fixture)
 
         asignados.ShouldBe([Gth]);
         asignados.ShouldNotContain(ParqueCentral);
+    }
+
+    [Fact]
+    public async Task Incluye_destinos_tipo_9_para_usuario_asignado_y_usuario_sin_bodegas_asignadas()
+    {
+        using var factory = new ApiFactoryAplicar(fixture, entidades: new Dictionary<string, string?>
+        {
+            ["Origen:TiposEntidad:0"] = "4",
+            ["Origen:TiposEntidad:1"] = "5",
+            ["Destinos:Entidades:0"] = Gth.ToString(),
+            ["Destinos:Entidades:1"] = Direccion.ToString()
+        });
+        using var scope = factory.Services.CreateScope();
+
+        var conTodas = await Autorizacion(scope, TokenPruebas.RevisorId).ObtenerDestinosAsignadosAsync();
+        var sinBodegas = await Autorizacion(scope, "c8888888-8888-8888-8888-888888888888").ObtenerDestinosAsignadosAsync();
+        var soloGth = await Autorizacion(scope, TokenPruebas.RevisorSoloGthId).ObtenerDestinosAsignadosAsync();
+        var soloDireccionAuth = Autorizacion(scope, "f6666666-6666-6666-6666-666666666666");
+        var soloDireccion = await soloDireccionAuth.ObtenerDestinosAsignadosAsync();
+        var soloDireccionOrigen = await soloDireccionAuth.ObtenerBodegasPermitidasAsync();
+
+        conTodas.ShouldBe([Direccion, Gth], ignoreOrder: true);
+        sinBodegas.ShouldBe([Direccion, Gth], ignoreOrder: true);
+        soloGth.ShouldBe([Gth]);
+        soloDireccion.ShouldBe([Direccion]);
+        soloDireccionOrigen.ShouldBeEmpty();
     }
 }

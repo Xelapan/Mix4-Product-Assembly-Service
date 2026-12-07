@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using mix4_product_assembly_service.Common.Configuration;
@@ -14,40 +15,12 @@ public class AutorizacionCafeteria(
     IUsuarioActual usuarioActual,
     IConfiguration configuration) : IAutorizacionCafeteria
 {
+    private const int TipoAsignacionBodega = 2;
+
     private readonly ConfiguracionEntidades entidades = new(configuration);
 
-    public async Task<IReadOnlyList<int>> ObtenerBodegasPermitidasAsync(CancellationToken ct = default)
-    {
-        var idUsuario = usuarioActual.IdUsuarioMix3;
-        var idEmpresa = configuration.GetValue("Mix3:IdEmpresa", 1);
-        var tiposOrigen = entidades.TiposOrigen;
-
-        // Gen_BusquedaBodegas (TipoBusqueda = 2) recibe un solo tipo de entidad: una llamada por tipo configurado
-        var idsSp = new HashSet<int>();
-        foreach (var tipo in tiposOrigen.Distinct())
-        {
-            var filasSp = await db.Set<BodegaUsuarioFila>()
-                .FromSql($"exec Gen_BusquedaBodegas @TipoBusqueda = 2, @IdUsuario = {idUsuario}, @IdEmpresa = {idEmpresa}, @IdTipoEntidad = {tipo}")
-                .AsNoTracking()
-                .ToListAsync(ct);
-            idsSp.UnionWith(filasSp.Select(f => f.IdEntidad));
-        }
-
-        if (idsSp.Count == 0)
-            return [];
-
-        // Filtro adicional en LINQ sobre Gen_Entidad para garantizar un tipo configurado y Debaja == null
-        // (el SP en caso de no tener bodegas asignadas devuelve todas las bodegas de la empresa sin filtrar tipo)
-        var ids = idsSp.ToList();
-        var bodegasPermitidas = await db.Entidades
-            .AsNoTracking()
-            .Where(e => ids.Contains(e.IdEntidad) && e.IdTipoEntidad.HasValue
-                && tiposOrigen.Contains(e.IdTipoEntidad.Value) && e.Debaja == null)
-            .Select(e => e.IdEntidad)
-            .ToListAsync(ct);
-
-        return bodegasPermitidas;
-    }
+    public Task<IReadOnlyList<int>> ObtenerBodegasPermitidasAsync(CancellationToken ct = default) =>
+        ObtenerBodegasAsync(entidades.OrigenPermitido(), ct);
 
     public async Task ValidarBodegaAsync(int idBodega, CancellationToken ct = default)
     {
@@ -145,25 +118,37 @@ public class AutorizacionCafeteria(
 
     public const string RolRevisionPorDefecto = "INV_ensamblePos.validar";
 
-    public async Task<IReadOnlyList<int>> ObtenerDestinosAsignadosAsync(CancellationToken ct = default)
-    {
-        // Gen_BusquedaBodegas con TipoBusqueda = 4 devuelve las bodegas asignadas al usuario de los tipos que reciben ensambles
-        // (tienda, cafetería, departamento, departamento con bodega, unidad de negocios), p. ej. GESTION TALENTO HUMANO (tipo 13).
-        var idUsuario = usuarioActual.IdUsuarioMix3;
-        var idEmpresa = configuration.GetValue("Mix3:IdEmpresa", 1);
-        var filas = await db.Set<BodegaUsuarioFila>()
-            .FromSql($"exec Gen_BusquedaBodegas @TipoBusqueda = 4, @IdUsuario = {idUsuario}, @IdEmpresa = {idEmpresa}")
-            .AsNoTracking()
-            .ToListAsync(ct);
+    public Task<IReadOnlyList<int>> ObtenerDestinosAsignadosAsync(CancellationToken ct = default) =>
+        ObtenerBodegasAsync(entidades.DestinoPermitido(), ct);
 
-        var idsSp = filas.Select(f => f.IdEntidad).Distinct().ToList();
-        if (idsSp.Count == 0)
+    private async Task<IReadOnlyList<int>> ObtenerBodegasAsync(
+        Expression<Func<Entidad, bool>> filtroPermitidas, CancellationToken ct)
+    {
+        if (!Guid.TryParse(usuarioActual.IdUsuarioMix3, out var idUsuario))
             return [];
 
-        return await db.Entidades
+        var idEmpresa = configuration.GetValue("Mix3:IdEmpresa", 1);
+
+        var asignadas = await db.UsuariosEntidades
             .AsNoTracking()
-            .Where(entidades.DestinoPermitido())
-            .Where(e => idsSp.Contains(e.IdEntidad))
+            .Where(u => u.IdUsuario == idUsuario && u.IdTipo == TipoAsignacionBodega && u.Debaja == null && u.IdEntidad.HasValue)
+            .Join(
+                db.Entidades.AsNoTracking().Where(e => e.Debaja == null),
+                u => u.IdEntidad!.Value,
+                e => e.IdEntidad,
+                (_, e) => e.IdEntidad)
+            .Distinct()
+            .ToListAsync(ct);
+
+        var consulta = db.Entidades
+            .AsNoTracking()
+            .Where(filtroPermitidas)
+            .Where(e => e.IdEmpresa == idEmpresa);
+
+        if (asignadas.Count > 0)
+            consulta = consulta.Where(e => asignadas.Contains(e.IdEntidad));
+
+        return await consulta
             .Select(e => e.IdEntidad)
             .ToListAsync(ct);
     }

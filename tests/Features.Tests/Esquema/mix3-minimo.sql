@@ -36,10 +36,10 @@ CREATE TABLE dbo.Gen_Entidad (
 );
 
 CREATE TABLE dbo.Sis_UsuarioEntidades (
-    IdUsuario VARCHAR(36) NOT NULL,
-    IdEntidad INT NOT NULL,
+    IdUsuario UNIQUEIDENTIFIER NULL,
+    IdEntidad INT NULL,
     IdTipo INT NOT NULL,
-    CONSTRAINT PK_Sis_UsuarioEntidades PRIMARY KEY (IdUsuario, IdEntidad, IdTipo)
+    Debaja DATETIME NULL
 );
 
 CREATE TABLE dbo.Gen_Articulo (
@@ -293,6 +293,7 @@ INSERT INTO dbo.Gen_Entidad (IdEntidad, Codigo, Nombre, IdTipoEntidad, IdEmpresa
 (59, '111CAF', 'Cafeteria Esperanza', 5, 1, NULL, NULL),
 (269, '101CAF', 'Cafeteria Parque Central', 5, 1, NULL, NULL),
 (70373, 'GTH', 'GTH', 13, 1, NULL, NULL),
+(170, 'DIRECCION', 'DIRECCION', 9, 1, NULL, NULL),
 (60, '112CAF', 'Cafeteria Eureka', 5, 1, NULL, '2023-11-07 10:43:45'),
 (99920, 'E20', 'Entidad Tipo 20', 20, 1, NULL, NULL),
 (98001, '7499', 'Responsable Alta', 8, 1, NULL, NULL),
@@ -320,6 +321,8 @@ INSERT INTO dbo.Sis_UsuarioEntidades (IdUsuario, IdEntidad, IdTipo) VALUES
 ('e5555555-5555-5555-5555-555555555555', 70373, 2);
 INSERT INTO dbo.Sis_UsuarioEntidades (IdUsuario, IdEntidad, IdTipo) VALUES
 ('a7777777-7777-7777-7777-777777777777', 269, 2);
+INSERT INTO dbo.Sis_UsuarioEntidades (IdUsuario, IdEntidad, IdTipo) VALUES
+('f6666666-6666-6666-6666-666666666666', 170, 2);
 
 -- Motivos (Inv_TipoMov)
 INSERT INTO dbo.Inv_TipoMov (IdTipoMov, Nombre, Factor, Debaja) VALUES

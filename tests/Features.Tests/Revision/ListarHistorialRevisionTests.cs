@@ -11,7 +11,7 @@ namespace Features.Tests.Revision;
 [Collection("Aplicar")]
 public class ListarHistorialRevisionTests(BaseDatos004Fixture fixture)
 {
-    private const int Esperanza = 59, ParqueCentral = 269, Gth = 70373;
+    private const int Esperanza = 59, ParqueCentral = 269, Gth = 70373, Direccion = 170;
     private static readonly DateTime Aplicacion = new(2026, 11, 20, 9, 0, 0);
     private string Cs => fixture.ConnectionString;
 
@@ -159,5 +159,36 @@ public class ListarHistorialRevisionTests(BaseDatos004Fixture fixture)
 
         (await revisor.GetAsync($"/api/ensambles/pos/revision/historial?fechaInicio=2026-11-01&fechaFin=2026-11-30&destinos={ParqueCentral}"))
             .StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task Historial_incluye_destino_tipo_9_cuando_esta_configurado()
+    {
+        var hoy = DateTime.Today;
+        var aplicadoDireccion = await CrearAplicadoAsync(Direccion, hoy.AddHours(8));
+
+        using var factory = new ApiFactoryAplicar(fixture, entidades: new Dictionary<string, string?>
+        {
+            ["Origen:TiposEntidad:0"] = "4",
+            ["Origen:TiposEntidad:1"] = "5",
+            ["Destinos:Entidades:0"] = Gth.ToString(),
+            ["Destinos:Entidades:1"] = Direccion.ToString()
+        });
+        using var revisor = Cliente(factory, TokenPruebas.GenerarTokenRevisor());
+
+        var inicio = hoy.AddDays(-1).ToString("yyyy-MM-dd");
+        var fin = hoy.AddDays(1).ToString("yyyy-MM-dd");
+        var json = await ObtenerJsonAsync(await revisor.GetAsync(
+            $"/api/ensambles/pos/revision/historial?fechaInicio={inicio}&fechaFin={fin}&tamano=100"));
+
+        var destinosIds = json.GetProperty("destinosAsignados").EnumerateArray()
+            .Select(d => d.GetProperty("idEntidad").GetInt32())
+            .ToList();
+        destinosIds.ShouldContain(Direccion);
+
+        var ids = json.GetProperty("elementos").EnumerateArray()
+            .Select(e => e.GetProperty("idEnsamblePos").GetInt32())
+            .ToList();
+        ids.ShouldContain(aplicadoDireccion);
     }
 }

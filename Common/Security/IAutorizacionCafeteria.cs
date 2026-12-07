@@ -21,7 +21,7 @@ public interface IAutorizacionCafeteria
     /// <summary>El usuario tiene el rol de consulta de historial por destino; si no, <c>AccesoDenegadoException</c> (403).</summary>
     void ValidarRolRevision();
 
-    /// <summary>Destinos asignados al usuario (<c>Gen_BusquedaBodegas</c>, tipo de búsqueda 4).</summary>
+    /// <summary>Destinos permitidos asignados al usuario en Mix3 (o todos los destinos si no tiene asignaciones).</summary>
     Task<IReadOnlyList<int>> ObtenerDestinosAsignadosAsync(CancellationToken ct = default);
 
     /// <summary>

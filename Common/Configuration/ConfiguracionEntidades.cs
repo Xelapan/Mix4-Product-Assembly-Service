@@ -26,6 +26,15 @@ public class ConfiguracionEntidades(IConfiguration configuration)
     public IReadOnlyList<int> Motivos => Leer("Motivos:Ids", MotivosPorDefecto);
 
     /// <summary>
+    /// Entidad de alta que es bodega de origen válida: de un tipo configurado en <c>Origen:TiposEntidad</c>.
+    /// </summary>
+    public Expression<Func<Entidad, bool>> OrigenPermitido()
+    {
+        var tipos = TiposOrigen.ToArray();
+        return e => e.Debaja == null && e.IdTipoEntidad.HasValue && tipos.Contains(e.IdTipoEntidad.Value);
+    }
+
+    /// <summary>
     /// Entidad de alta que es destino válido: de un tipo permitido o listada en <c>Destinos:Entidades</c>.
     /// Se devuelve como expresión para que la misma regla filtre en SQL el catálogo y la validación.
     /// </summary>
