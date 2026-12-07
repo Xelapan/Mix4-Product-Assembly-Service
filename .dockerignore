@@ -9,11 +9,9 @@
 .gitignore
 .env
 .env.*
-!.env.example
 appsettings.json
 appsettings.*.json
-
-
+Properties/
 tests/
 docs/
 specs/
@@ -24,6 +22,8 @@ skills/
 .specify/
 *.md
 *.http
+*.ps1
+*.slnx
 Dockerfile
 docker-compose*.yml
 .dockerignore
