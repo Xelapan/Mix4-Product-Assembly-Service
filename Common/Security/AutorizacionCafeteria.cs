@@ -143,7 +143,7 @@ public class AutorizacionCafeteria(
             throw new AccesoDenegadoException("No tiene el permiso para consultar el historial de ensambles.");
     }
 
-    public const string RolRevisionPorDefecto = "INV_ensamblePos.Validar";
+    public const string RolRevisionPorDefecto = "INV_ensamblePos.validar";
 
     public async Task<IReadOnlyList<int>> ObtenerDestinosAsignadosAsync(CancellationToken ct = default)
     {
