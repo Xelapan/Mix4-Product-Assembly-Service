@@ -1,6 +1,14 @@
 <!--
 Sync Impact Report
-- Version change: 3.7.0 → 3.7.1 (PATCH: XI suma la excepción de comandos internos del sistema)
+- Version change: 3.7.1 → 4.0.0 (MAJOR: XI retira la auto-aplicación en segundo plano y redefine el rol de historial)
+  - XI: se retira la excepción de auto-aplicación en segundo plano (`AutoAplicacionWorker` eliminado). El rol
+    `INV_ensamblePos.validar` (comparado *case-insensitive* en el servidor) consulta en solo lectura el historial
+    de ensambles `Completado` y `Aplicado` cuyas bodegas destino estén asignadas al usuario y dentro de
+    `Destinos:TiposEntidad`/`Destinos:Entidades`. El acceso a la pantalla en el frontend lo dan
+    `INV_ensamblePos.vista` (operación / Ensambles) y/o `INV_ensamblePos.validar` (solo lectura / Historial).
+  - VIII: corrección menor del nombre residual `EnsambleCafeteria` → `EnsamblePos`.
+  - Artefactos sincronizados: `docs/Ensamble_de_Combos_POS.md`, `specs/014-flujo-operario-historial-y-ajustes` (`spec.md`, `plan.md`, `tasks.md`).
+- Cambio anterior 3.7.0 → 3.7.1 (PATCH: XI suma la excepción de comandos internos del sistema)
   - XI: un comando sin endpoint HTTP que solo ejecuta el servicio en segundo plano no exige sesión de
     Mix4 Core; opera a nombre de `EnsamblePos:UsuarioSistema` y valida las mismas reglas de negocio, bodega
     y estado que la operación equivalente de un usuario. «aceptarlos» → «validarlos» en la regla de revisión.
@@ -147,7 +155,7 @@ contradice ese documento, el documento prevalece.
   `SaveChanges`, `ExecuteUpdate` en LINQ) dentro de la transacción del comando; los triggers existentes
   se declaran con `HasTrigger`.
 - Toda consulta y toda lectura MUST usar `AsNoTracking`. Un comando MAY cargar el agregado
-  `EnsambleCafeteria` con seguimiento de cambios cuando la actualización o el control de concurrencia lo
+  `EnsamblePos` con seguimiento de cambios cuando la actualización o el control de concurrencia lo
   requieran (por ejemplo, `Estado` del EnsamblePOS al aplicar); los modelos de tablas compartidas se leen siempre sin
   seguimiento.
 
@@ -189,23 +197,20 @@ duplicar su lógica de formulación produce divergencias de cantidades.
 
 - El rol (sesión válida emitida por Mix4 Core) MUST validarse en el servidor en cada comando y cada
   consulta.
-- Excepción, comandos internos del sistema: un comando sin endpoint HTTP que solo ejecuta el propio
-  servicio en segundo plano (p. ej. la auto-aplicación de los EnsamblePOS En revisión vencidos) no exige
-  sesión de Mix4 Core. Opera a nombre del usuario de sistema configurado (`EnsamblePos:UsuarioSistema`) y
-  MUST validar en el servidor todas las reglas de negocio, de bodega y de estado que aplicarían a la
-  operación equivalente de un usuario.
 - La bodega MUST validarse en el servidor en cada operación sobre una bodega o sobre un EnsamblePOS. La
   bodega que se valida depende del rol de quien opera:
-  - Cafetería (crea y edita): la bodega recibida o la bodega de origen del EnsamblePOS MUST estar entre
-    sus bodegas permitidas. El destino no necesita estar asignado a ese usuario.
-  - Revisión (rol `INV_ensamblePos.Validar`): el destino del EnsamblePOS MUST estar entre sus bodegas
-    destino asignadas; la bodega de origen no necesita estarlo. Solo por los endpoints de revisión, solo
-    sobre EnsamblePOS En revisión, y solo para verlos en solo lectura y validarlos o rechazarlos; nunca
-    para crear ni editar.
+  - Cafetería (crea, edita, completa y aplica): la bodega recibida o la bodega de origen del EnsamblePOS
+    MUST estar entre sus bodegas permitidas (`Origen:TiposEntidad`). El destino no necesita estar asignado
+    a ese usuario.
+  - Consulta de historial (rol `INV_ensamblePos.validar`, comparado *case-insensitive* en servidor): el destino
+    del EnsamblePOS MUST estar entre sus bodegas destino asignadas **y** permitidas por
+    `Destinos:TiposEntidad`/`Destinos:Entidades`. Solo por los endpoints de historial, solo sobre EnsamblePOS
+    `Completado` o `Aplicado`, y siempre en solo lectura; nunca para crear, editar ni aplicar.
 - Un EnsamblePOS fuera de las bodegas que le corresponden al usuario según su rol es invisible para él
   (se responde «no encontrado»).
-- El rol de revisión MUST validarse en el servidor en cada operación de revisión. El acceso a la pantalla
-  lo da el rol `INV_ensamblePos.vista` (que reemplaza a `OrdenPago`) y lo valida el front.
+- El rol de historial (`EnsamblePos:RolRevision`, por defecto `INV_ensamblePos.validar` en configuración) MUST
+  validarse en el servidor en cada consulta de historial. El acceso a la pantalla lo validan en el front los roles
+  `INV_ensamblePos.vista` (pestaña **Ensambles**) y `INV_ensamblePos.validar` (pestaña **Historial**).
 - Los catálogos globales que no dependen de una bodega (destinos, motivos, platos fuertes, opciones)
   solo exigen sesión válida.
 - Nada que envíe el cliente se considera autorizado por sí mismo.
@@ -280,4 +285,4 @@ duplicar su lógica de formulación produce divergencias de cantidades.
 - Toda revisión de código MUST verificar cumplimiento; cualquier excepción se documenta en la
   sección "Complexity Tracking" del plan correspondiente con su justificación.
 
-**Version**: 3.7.1 | **Ratified**: 2026-10-26 | **Last Amended**: 2026-11-24
+**Version**: 4.0.0 | **Ratified**: 2026-10-26 | **Last Amended**: 2026-12-07

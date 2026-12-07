@@ -134,11 +134,11 @@ Lo que sí debe cuadrar es la parte formulada. El costo de cada ítem con fórmu
 | --- | --- | --- | --- |
 | Egreso 23 | `Σ cantidad × costo` de las 14 materias primas | 90.27025 |  |
 | Ingreso 22, solo ítems con fórmula | `Σ cantidad × costo formulado` de 6 ítems | 90.27024 |  |
-| Diferencia formulada | debe ser ≤ 0.00001 × número de ítems con fórmula | 0.00001 ≤ 0.00006 | cuadra |
+| Diferencia formulada | debe ser ≤ `A5(Σ (Cantidad == 1 ? 0.00001 : 0.00001 + 0.000005 × Cantidad))` | 0.00001 ≤ 0.00020 | cuadra |
 | Ingreso 22, ítems sin fórmula | `Σ cantidad × costo de catálogo` de 4 ítems | 0.00000 | fuera del cuadre |
 | Ingreso 22 total | formulado + sin fórmula | 90.27024 |  |
 
-La diferencia de 0.00001 en la parte formulada es solo de redondeo. El Pollo cuesta 55.17289 ÷ 6 = 9.195481…, que se graba como 9.19548, y 6 × 9.19548 = 55.17288. La Chuleta va al revés: 17.98781 ÷ 2 = 8.993905 → 8.99391, y 2 × 8.99391 = 17.98782. Cada ítem con fórmula puede desviarse hasta 0.00001, así que el cuadre queda **casi exacto**. Si la diferencia formulada pasa de esa tolerancia, el servicio no aplica el EnsamblePOS, porque indica un error en el cálculo.
+La diferencia de 0.00001 en la parte formulada es solo de redondeo. El Pollo cuesta 55.17289 ÷ 6 = 9.195481…, que se graba como 9.19548, y 6 × 9.19548 = 55.17288. La Chuleta va al revés: 17.98781 ÷ 2 = 8.993905 → 8.99391, y 2 × 8.99391 = 17.98782. Como el costo unitario redondeado a 5 decimales puede desviarse hasta `0.000005` por unidad, al multiplicarlo por `Cantidad` el desvío natural escala hasta `0.000005 × Cantidad` (más `0.00001` base por consolidación/fracciones). Si la diferencia formulada pasa de esa tolerancia, el servicio no aplica el EnsamblePOS, porque indica un error real en el cálculo.
 
 **En este ejemplo** los 4 ítems sin fórmula tienen costo y precio de catálogo 0.00000 (dato real), así que el total del ingreso coincide con la parte formulada. Si el Jugo Papaya tuviera un costo de catálogo, el ingreso subiría en 2.00000 × ese costo, el egreso no cambiaría y el cuadre formulado seguiría siendo el mismo.
 
@@ -288,7 +288,7 @@ Pan con mantequilla
 - 1**01.01 · Bodega de origen**: las bodegas asignadas al usuario de los tipos de entidad configurados en `Origen:TiposEntidad` (por defecto 5, 3, 6 y 7 si falta la clave). Se muestra por su código en mayúscula y sin espacios (Cafeteria Esperanza = 111CAF); si no hay código, el nombre en mayúscula (06.02).
 - 2**01.02 · Fecha y usuario**: los pone el servidor al crear el EnsamblePOS (fecha en hora de Guatemala, usuario de la sesión). No se pueden editar.
 - 3**01.03 · Tipo de movimiento**: fijo, Ensamble POS. El usuario no lo elige.
-- 4**02.01 · Plato fuerte y cantidad**: el selector de plato fuerte busca en el servidor mientras se escribe: sin texto muestra 5 platos; con texto, hasta 10 coincidencias (contiene, sin distinguir mayúsculas), ordenadas del nombre más corto al más largo y luego alfabético; un texto de más de 100 caracteres se rechaza. Solo aparecen platos fuertes activos con fórmula autorizada que tienen opciones en `Pos_Opcion`. La cantidad debe ser mayor que 0 y se captura con 5 decimales.
+- 4**02.01 · Plato fuerte y cantidad**: el selector de plato fuerte busca en el servidor mientras se escribe: sin texto muestra 5 platos; con texto, hasta 10 coincidencias (contiene, sin distinguir mayúsculas), ordenadas del nombre más corto al más largo y luego alfabético; un texto de más de 100 caracteres se rechaza. Aparecen los artículos activos de categoría 19 con fórmula autorizada (`IdEstado = 4`), tengan o no opciones configuradas en `Pos_Opcion` (si no tienen opciones, la consulta de opciones devuelve `[]`). La cantidad debe ser mayor que 0 y se captura con 5 decimales.
 - 5**02.02 / 02.03 · Guarniciones, bebida y pan**: al elegir el plato se llama a `Pos_BusquedaOpcion @TipoBusqueda=1` (tipos) y `@TipoBusqueda=2` (opciones por tipo), y se dibuja un combo por tipo. La Chuleta tiene cinco tipos; el Pollo, tres.
 - 6**02.04 · Agrupación**: el usuario agregó un cuarto renglón «Pollo a la Plancha × 1.00000 con Porcion ensalada mixta, Limonada cardamomo y Pan con ajo». Como es idéntico al renglón 1, se sumó: 3.00000 + 1.00000 = 4.00000.
 - 7**02.05 · Editar y eliminar**: mientras el EnsamblePOS está en borrador cada renglón se puede cambiar o quitar.
@@ -665,48 +665,32 @@ Las materias primas solo bajan en la cafetería; al destino solo llegan los íte
 
 **04.04**: con el estado en «Aplicado», el servicio rechaza cualquier cambio a los renglones y la pantalla abre el EnsamblePOS en solo lectura.
 
-## 4 bis · Revisión del destino antes de aplicar (feature 013)
+## 4 bis · Flujo directo de operario e Historial de solo lectura (feature 014; sustituye la revisión de la 013)
 
-La cafetería ya no aplica el EnsamblePOS: lo **envía a revisión** y el **destino** (el área que recibe los platos, por ejemplo GESTION TALENTO HUMANO) lo **valida** o lo **rechaza**. Al validar se aplica con los cinco movimientos de siempre, sin cambiar ninguna regla de cálculo ni cifra (90.27024 y 87.20401 siguen igual).
+La cafetería aplica el EnsamblePOS directamente (o lo marca **Completado** si faltan existencias). Se retiró el flujo de envío a revisión, validación/rechazo con observaciones y auto-aplicación en segundo plano, conservando las columnas de BD por compatibilidad. El área destino conserva una pestaña **Historial** de solo lectura.
 
 ```mermaid
 stateDiagram-v2
     [*] --> Borrador
-    Borrador --> EnRevision: la cafetería envía a revisión
-    EnRevision --> Aplicado: el destino valida (o se vence el plazo)
-    EnRevision --> Borrador: el destino rechaza con un motivo
+    Borrador --> Aplicado: la cafetería aplica con responsable y existencias
+    Borrador --> Completado: la cafetería completa con responsable (faltan existencias)
+    Completado --> Aplicado: la cafetería aplica al haber existencias
     Aplicado --> [*]
 ```
 
 | Estado | `Estado` | Qué se puede hacer |
 | --- | --- | --- |
-| Borrador | 0 | La cafetería edita, guarda el responsable, elimina, imprime el ticket y envía a revisión. |
-| En revisión | 2 | La cafetería solo imprime el ticket (con la marca de sin aplicar); no edita ni elimina. El destino valida o rechaza. |
-| Aplicado | 1 | Solo lectura. Genera los cinco movimientos y no se modifica ni se deshace. |
+| Borrador | 0 | La cafetería edita, elimina, completa (si hay faltantes) o aplica (si hay existencias). No se imprime ticket en borrador. |
+| Completado | 3 | Bloqueado contra edición/eliminación; requiere responsable asignado. Se puede imprimir ticket y aplicar cuando haya existencias suficientes. |
+| Aplicado | 1 | Solo lectura. Genera los cinco movimientos, permite imprimir ticket (si tiene responsable) y consultar materias primas descargadas. |
 
-**Enviar a revisión** (`POST /api/ensambles/pos/{id}/enviar-revision`, sin cuerpo, 204). Exige lo mismo que aplicaba: al menos un renglón, motivo, destino válido, responsable guardado que siga siendo un empleado de alta, ningún ítem en error de configuración y el costo cuadrado (03.07). **No exige existencia**: se puede enviar con faltantes, porque la cafetería puede tener la mercadería físicamente y no en el sistema. Guarda quién envió y cuándo, y la hora límite.
+**Aplicar** (`POST /api/ensambles/pos/{id}/aplicar`, con `{ "codigoEmpleado": "..." }`). Desde `Borrador` exige código de empleado válido de un empleado de alta; desde `Completado` reutiliza el responsable guardado si no se envía otro. Valida renglones, motivo, destino permitido, existencias (con `UPDLOCK, HOLDLOCK`) y cuadre (03.07), y registra los cinco movimientos.
 
-**Validar** (`POST /api/ensambles/pos/{id}/validar`, sin cuerpo). Lo hace un usuario con el rol `INV_ensamblePos.Validar` cuyo usuario tiene asignado el **destino** del ensamble (`Gen_BusquedaBodegas @TipoBusqueda=4`, que devuelve las bodegas asignadas de los tipos 4, 5, 9, 13 y 15); no necesita la bodega de origen porque no crea ni edita. Aplica el ensamble con los cinco movimientos, a nombre de quien valida, y vuelve a verificar el responsable guardado y la existencia: con faltantes responde 422 con la lista y el ensamble sigue en revisión. **Quien creó el ensamble no puede validarlo ni rechazarlo.**
+**Completar** (`POST /api/ensambles/pos/{id}/completar`, con `{ "codigoEmpleado": "..." }`, 204). Solo desde `Borrador` cuando existen faltantes de existencia, sin errores de configuración ni descuadre. Exige código de empleado válido, guarda responsable, usuario y fecha de completado, y bloquea edición/eliminación.
 
-**Rechazar** (`POST /api/ensambles/pos/{id}/rechazar` con `{ "motivo": "..." }`, 204). El motivo es obligatorio (1 a 500 caracteres). El ensamble vuelve a borrador, la cafetería ve el motivo en el detalle (`motivoRechazo`), lo corrige y lo reenvía; el reenvío empieza una revisión nueva y borra el rechazo anterior.
+**Historial de solo lectura.** `GET /api/ensambles/pos/revision/historial` y `GET /api/ensambles/pos/revision/historial/{id}` (se mantienen las rutas por compatibilidad) exigen el rol configurado en `EnsamblePos:RolRevision` (`INV_ensamblePos.validar` en Mix4 Core, comparado *case-insensitive*). Devuelven los ensambles `Aplicado` y `Completado` cuyas bodegas destino estén asignadas al usuario (`Gen_BusquedaBodegas @TipoBusqueda=4`) **y** pertenezcan al catálogo de destinos permitido (`Destinos:TiposEntidad` / `Destinos:Entidades`). Permite filtrar por `Estado` (`Aplicado`/`Completado`) y `TipoFecha` (`creacion`/`aplicacion`), con resumen `TotalEnsambles`, `TotalCompletados`, `TotalAplicados` y `CostoAplicado`. En la interfaz del historial las bodegas destino se muestran como **Bodega / Bodegas** y la cafetería de origen como **Origen**.
 
-**Pendientes del destino.** `GET /api/ensambles/pos/revision` trae todos los ensambles En revisión de los destinos asignados al usuario, **sin filtro de fechas**, del más antiguo al más reciente por fecha de envío (campos: `idEnsamblePos`, `fecha`, `fechaEnvio`, `fechaLimite`, bodega, usuario, usuario que envió, motivo, destino, renglones y responsable por nombre). `GET /api/ensambles/pos/revision/{id}` devuelve el detalle de siempre más `vistaPrevia` (acumulado, por ítem y faltantes) calculada sobre lo guardado, de solo lectura. Un ensamble de otro destino, inexistente o que ya no está en revisión es «no encontrado».
-
-**Auto-aplicación.** Si el destino no valida ni rechaza, el ensamble se aplica solo **a las 18:00 del día siguiente al envío** (hora de Guatemala; enviado el lunes a las 09:00 o a las 23:00, vence el martes a las 18:00). Un servicio en segundo plano revisa cada `EnsamblePos:AutoAplicacion:IntervaloMinutos` (5 por defecto) los vencidos y aplica cada uno en su propia transacción, a nombre del usuario de sistema `EnsamblePos:UsuarioSistema`; el detalle lo muestra como «Sistema» con `aplicadoAutomatico = true`. Si falta existencia o falla otra regla (responsable dado de baja, destino que dejó de ser válido), **no se aplica** y el siguiente intento es a las 18:00 del día siguiente, **sin límite de intentos**, hasta que se aplique o el destino lo rechace.
-
-| Configuración | Variable de entorno | Defecto |
-| --- | --- | --- |
-| `EnsamblePos:AutoAplicacion:HoraLimite` | `EnsamblePos__AutoAplicacion__HoraLimite` | `18:00` (formato de 24 horas `HH:mm`; un valor inválido, como `6pm` o `25:00`, impide arrancar el servicio) |
-| `EnsamblePos:AutoAplicacion:IntervaloMinutos` | `EnsamblePos__AutoAplicacion__IntervaloMinutos` | `5` (entre 1 y 1440) |
-| `EnsamblePos:AutoAplicacion:Habilitada` | `EnsamblePos__AutoAplicacion__Habilitada` | `true` |
-| `EnsamblePos:UsuarioSistema` | `EnsamblePos__UsuarioSistema` | GUID del usuario de sistema (obligatorio si la auto-aplicación está habilitada) |
-| `EnsamblePos:RolRevision` | `EnsamblePos__RolRevision` | `INV_ensamblePos.Validar` |
-
-**Concurrencia.** `Estado` es token de concurrencia: validar, rechazar y la auto-aplicación a la vez dejan **un solo resultado** y nunca duplican movimientos. Cuenta quien llegó primero; el segundo recibe 422 con «El ensamble ya fue validado y aplicado.», «ya fue rechazado» o «ya fue aplicado automáticamente». Posponer un intento solo actúa si el ensamble sigue En revisión.
-
-**Trazabilidad.** `Pro_EnsambleCaf` guarda quién creó y cuándo (`IdUsuario`, `Fecha`), quién envió y cuándo (`IdUsuarioEnvio`, `FechaEnvio`), quién validó o rechazó y cuándo (`IdUsuarioRevision`, `FechaRevision`), el `MotivoRechazo`, `AplicadoAutomatico` y la hora límite (`FechaProximoIntento`). El detalle los devuelve por nombre (`usuarioEnvio`, `usuarioRevision`, `fechaLimite`…), y el listado admite `estado=EnRevision` y suma `totalEnRevision` en su resumen. El código de empleado del responsable nunca aparece en estas respuestas, en el ticket, en las observaciones de los movimientos ni en los registros.
-
-**Ticket de un ensamble en revisión.** Se imprime igual que el de un borrador, pero con la marca «\*\*\* EN REVISION - SIN APLICAR \*\*\*» y sin costos, movimientos ni fecha de aplicado.
+**Ticket.** `GET /api/ensambles/pos/{id}/ticket` solo permite imprimir ensambles `Completado` o `Aplicado` que tengan responsable asignado (422 en caso contrario). El código de empleado del responsable nunca se almacena ni aparece en respuestas, tickets, observaciones ni registros.
 
 ## 5 · Consulta (05.01, 05.02, 05.03, 04.05)
 
@@ -740,8 +724,8 @@ Todos · Todos
 | --- | --- |
 | 06.01 | Hoy el menú se arma por usuario con `Sis_BusquedaMenus @IdUsuario` (`Site.Master.cs`), pero eso solo oculta la opción. El servicio además debe validar el rol en cada llamada (por ejemplo, «Cajero cafetería» o «Supervisor cafetería»), no solo en el menú. |
 | 06.02 | Las bodegas de origen salen de `Gen_BusquedaBodegas @TipoBusqueda=2, @IdUsuario, @IdEmpresa`, el mismo SP que usan Ensambles.aspx y EnsamblePos.aspx: son las bodegas asignadas al usuario, filtradas a los tipos de entidad de `Origen:TiposEntidad` (por defecto 5, 3, 6 y 7). Los destinos son los tipos de `Destinos:TiposEntidad` más las entidades de `Destinos:Entidades`, deben existir, estar de alta y ser distintos de la bodega de origen. La misma regla rige en el catálogo, el encabezado y Aplicar: el servidor rechaza una bodega que no cumpla. Se muestran por su código en mayúscula, sin espacios (o el nombre en mayúscula si no hay código). |
-| 06.03 | La pantalla se abre con el rol `INV_ensamblePos.vista` (reemplaza a `OrdenPago`; lo valida el front) y la revisión del destino exige además `INV_ensamblePos.Validar`, que el servicio valida en cada operación de revisión (403 sin el rol). |
-| 06.04 | La bodega que se valida depende del rol: la cafetería opera por su bodega de **origen**; el revisor por el **destino** asignado (`Gen_BusquedaBodegas @TipoBusqueda=4`) y solo sobre ensambles En revisión, por los endpoints de revisión, en solo lectura más validar o rechazar. Lo que queda fuera de las bodegas del rol es «no encontrado». |
+| 06.03 | El acceso a la pantalla lo dan los roles `INV_ensamblePos.vista` (pestaña **Ensambles**, operación) y/o `INV_ensamblePos.validar` (pestaña **Historial**, solo lectura; el servidor lo valida *case-insensitive* en cada consulta de historial y responde 403 sin el rol). |
+| 06.04 | La bodega que se valida depende del rol: la cafetería opera por su bodega de **origen**; el rol de historial consulta solo por las bodegas **destino** asignadas (`Gen_BusquedaBodegas @TipoBusqueda=4`) que además pertenezcan a `Destinos:TiposEntidad`/`Destinos:Entidades`, sobre ensambles `Completado` o `Aplicado` y en solo lectura. Lo que queda fuera de las bodegas del rol es «no encontrado». |
 
 ## Tablas, SQL y código
 
