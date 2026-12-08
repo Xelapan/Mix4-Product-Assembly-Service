@@ -10,4 +10,5 @@ public sealed class Articulo
     public DateTime? Debaja { get; set; }
     public string? AliasPos { get; set; }
     public int? IdCategoriaArticulo { get; set; }
+    public string? IdCategoriaPos { get; set; }
 }

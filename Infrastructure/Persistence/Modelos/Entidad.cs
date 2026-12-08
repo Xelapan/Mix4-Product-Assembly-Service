@@ -7,5 +7,6 @@ public sealed class Entidad
     public string? Codigo { get; set; }
     public int? IdTipoEntidad { get; set; }
     public int? IdEmpresa { get; set; }
+    public int? IdPadre { get; set; }
     public DateTime? Debaja { get; set; }
 }

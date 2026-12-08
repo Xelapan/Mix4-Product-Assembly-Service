@@ -122,7 +122,8 @@ public class ListarHistorialRevisionHandler(
             query = query.Where(d =>
                 d.IdEgreso == idMovimiento || d.IdIngreso == idMovimiento
                 || d.IdRecepcion == idMovimiento || d.IdEntrega == idMovimiento
-                || d.IdMovimientoMotivo == idMovimiento);
+                || d.IdMovimientoMotivo == idMovimiento
+                || d.IdTrasladoEgreso == idMovimiento || d.IdTrasladoIngreso == idMovimiento);
 
         if (!string.IsNullOrWhiteSpace(request.Usuario))
         {
@@ -162,6 +163,8 @@ public class ListarHistorialRevisionHandler(
             IdRecepcion = d.IdRecepcion,
             IdEntrega = d.IdEntrega,
             IdMovimientoMotivo = d.IdMovimientoMotivo,
+            IdTrasladoEgreso = d.IdTrasladoEgreso,
+            IdTrasladoIngreso = d.IdTrasladoIngreso,
             IdResponsable = d.IdResponsable
         });
 
@@ -216,6 +219,8 @@ public class ListarHistorialRevisionHandler(
         IdRecepcion = f.IdRecepcion,
         IdEntrega = f.IdEntrega,
         IdMovimientoMotivo = f.IdMovimientoMotivo,
+        IdTrasladoEgreso = f.IdTrasladoEgreso,
+        IdTrasladoIngreso = f.IdTrasladoIngreso,
         IdResponsable = f.IdResponsable,
         Responsable = f.ResponsableNombre
     };

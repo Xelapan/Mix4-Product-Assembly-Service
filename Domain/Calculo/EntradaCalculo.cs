@@ -7,4 +7,6 @@ public sealed record EntradaCalculo(
     IReadOnlyList<ItemSolicitado> Items,
     IReadOnlyDictionary<int, FormulacionArticulo> Formulaciones,
     IReadOnlyDictionary<int, ArticuloCatalogo> Catalogo,
-    IReadOnlyDictionary<int, Cantidad> Existencias);
+    IReadOnlyDictionary<int, Cantidad> Existencias,
+    int? IdPanaderiaHermana = null,
+    IReadOnlySet<int>? ArticulosCubiertosPorPanaderia = null);

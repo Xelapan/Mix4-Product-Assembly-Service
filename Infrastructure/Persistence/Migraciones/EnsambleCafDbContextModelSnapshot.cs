@@ -116,6 +116,14 @@ namespace mix4_product_assembly_service.Infrastructure.Persistence.Migraciones
                         .HasColumnType("int")
                         .HasColumnName("IdResponsable");
 
+                    b.Property<int?>("IdTrasladoEgreso")
+                        .HasColumnType("int")
+                        .HasColumnName("IdTrasladoEgreso");
+
+                    b.Property<int?>("IdTrasladoIngreso")
+                        .HasColumnType("int")
+                        .HasColumnName("IdTrasladoIngreso");
+
                     b.Property<string>("IdUsuario")
                         .IsRequired()
                         .HasMaxLength(36)
@@ -258,6 +266,9 @@ namespace mix4_product_assembly_service.Infrastructure.Persistence.Migraciones
                     b.Property<int?>("IdCategoriaArticulo")
                         .HasColumnType("int");
 
+                    b.Property<string>("IdCategoriaPos")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("Nombre")
                         .HasColumnType("nvarchar(max)");
 
@@ -321,6 +332,29 @@ namespace mix4_product_assembly_service.Infrastructure.Persistence.Migraciones
                     b.ToView(null, (string)null);
                 });
 
+            modelBuilder.Entity("mix4_product_assembly_service.Infrastructure.Persistence.Modelos.CategoriaArticulo", b =>
+                {
+                    b.Property<int>("IdCategoriaArticulo")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("Debaja")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("IdPadre")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Uuid")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("uuid");
+
+                    b.HasKey("IdCategoriaArticulo");
+
+                    b.ToTable("Gen_CategoriaArticulo", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
+                });
+
             modelBuilder.Entity("mix4_product_assembly_service.Infrastructure.Persistence.Modelos.Ensamble", b =>
                 {
                     b.Property<int>("IdEnsamble")
@@ -353,6 +387,12 @@ namespace mix4_product_assembly_service.Infrastructure.Persistence.Migraciones
 
                     b.Property<DateTime?>("Debaja")
                         .HasColumnType("datetime2");
+
+                    b.Property<int?>("IdEmpresa")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("IdPadre")
+                        .HasColumnType("int");
 
                     b.Property<int?>("IdTipoEntidad")
                         .HasColumnType("int");
@@ -680,6 +720,26 @@ namespace mix4_product_assembly_service.Infrastructure.Persistence.Migraciones
                     b.HasKey("UserId");
 
                     b.ToTable("aspnet_Users", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
+                });
+
+            modelBuilder.Entity("mix4_product_assembly_service.Infrastructure.Persistence.Modelos.UsuarioEntidad", b =>
+                {
+                    b.Property<DateTime?>("Debaja")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("IdEntidad")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IdTipo")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("IdUsuario")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.ToTable("Sis_UsuarioEntidades", null, t =>
                         {
                             t.ExcludeFromMigrations();
                         });

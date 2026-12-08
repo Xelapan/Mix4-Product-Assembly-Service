@@ -29,6 +29,10 @@ public class EnsamblePos
     /// <summary>Movimiento del motivo en el destino; <c>null</c> en borradores y en los aplicados antes de existir.</summary>
     public int? IdMovimientoMotivo { get; internal set; }
 
+    /// <summary>Traslado automático desde la panadería hermana cuando faltaron materias primas elegibles.</summary>
+    public int? IdTrasladoEgreso { get; internal set; }
+    public int? IdTrasladoIngreso { get; internal set; }
+
     /// <summary>Empleado (<c>IdEntidad</c>) que responde por el ensamble; <c>null</c> mientras no se asigne.</summary>
     public int? IdResponsable { get; internal set; }
     public DateTime? FechaAplicado { get; internal set; }
@@ -307,6 +311,8 @@ public class EnsamblePos
         IdRecepcion = movimientos.IdRecepcion;
         IdEntrega = movimientos.IdEntrega;
         IdMovimientoMotivo = movimientos.IdMovimientoMotivo;
+        IdTrasladoEgreso = movimientos.IdTrasladoEgreso;
+        IdTrasladoIngreso = movimientos.IdTrasladoIngreso;
 
         AplicadoAutomatico = false;
         FechaProximoIntento = null;

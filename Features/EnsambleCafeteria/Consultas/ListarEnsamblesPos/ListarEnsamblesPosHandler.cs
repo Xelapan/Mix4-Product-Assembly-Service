@@ -83,7 +83,9 @@ public class ListarEnsamblesPosHandler(
         if (request.IdMovimiento is { } idMovimiento)
             ensamblesPos = ensamblesPos.Where(d =>
                 d.IdEgreso == idMovimiento || d.IdIngreso == idMovimiento
-                || d.IdRecepcion == idMovimiento || d.IdEntrega == idMovimiento);
+                || d.IdRecepcion == idMovimiento || d.IdEntrega == idMovimiento
+                || d.IdMovimientoMotivo == idMovimiento
+                || d.IdTrasladoEgreso == idMovimiento || d.IdTrasladoIngreso == idMovimiento);
 
         if (!string.IsNullOrWhiteSpace(request.Usuario))
         {
@@ -120,6 +122,8 @@ public class ListarEnsamblesPosHandler(
             IdRecepcion = d.IdRecepcion,
             IdEntrega = d.IdEntrega,
             IdMovimientoMotivo = d.IdMovimientoMotivo,
+            IdTrasladoEgreso = d.IdTrasladoEgreso,
+            IdTrasladoIngreso = d.IdTrasladoIngreso,
             IdResponsable = d.IdResponsable,
             EstadoRevision = d.EstadoRevision,
             TipoMotivoRevision = d.TipoMotivoRevision,

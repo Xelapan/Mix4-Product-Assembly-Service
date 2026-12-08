@@ -26,6 +26,7 @@ public static class PersistenciaServiceCollectionExtensions
         services.AddScoped<IFormulaciones, Formulaciones>();
         services.AddScoped<ICatalogoArticulos, CatalogoArticulos>();
         services.AddScoped<IExistencias, Existencias>();
+        services.AddScoped<IAbastecimientoPanaderia, AbastecimientoPanaderia>();
         services.AddScoped<IConfiguracionOpciones, ConfiguracionOpciones>();
         services.AddScoped<IResponsables, Responsables>();
         services.AddScoped<ServicioCalculoEnsamble>();
@@ -37,7 +38,8 @@ public static class PersistenciaServiceCollectionExtensions
         services.AddKeyedScoped<ServicioCalculoEnsamble>("aplicar", (sp, _) => new ServicioCalculoEnsamble(
             sp.GetRequiredService<IFormulaciones>(),
             sp.GetRequiredService<ICatalogoArticulos>(),
-            sp.GetRequiredService<ExistenciasConBloqueo>()));
+            sp.GetRequiredService<ExistenciasConBloqueo>(),
+            sp.GetRequiredService<IAbastecimientoPanaderia>()));
 
         return services;
     }

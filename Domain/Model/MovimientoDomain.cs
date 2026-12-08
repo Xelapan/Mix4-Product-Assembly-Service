@@ -66,6 +66,14 @@ public sealed class MovimientoDomain
     public static MovimientoDomain EntregaProducto(DateTime fecha, int idOrigen, int idDestino, string? observacion, Guid idUsuario, int idTipoMov) =>
         new(fecha, idOrigen, idDestino, idTipoMov, SentidoMovimiento.Salida, observacion, idUsuario);
 
+    /// <summary>Traslado de salida desde panadería hermana hacia la cafetería.</summary>
+    public static MovimientoDomain TrasladoEgreso(DateTime fecha, int idPanaderia, int idCafeteria, string? observacion, Guid idUsuario, int idTipoMov) =>
+        new(fecha, idPanaderia, idCafeteria, idTipoMov, SentidoMovimiento.Salida, observacion, idUsuario);
+
+    /// <summary>Traslado de entrada hacia la cafetería desde su panadería hermana.</summary>
+    public static MovimientoDomain TrasladoIngreso(DateTime fecha, int idCafeteria, int idPanaderia, string? observacion, Guid idUsuario, int idTipoMov) =>
+        new(fecha, idCafeteria, idPanaderia, idTipoMov, SentidoMovimiento.Entrada, observacion, idUsuario);
+
     /// <summary>
     /// Movimiento del motivo en el destino (bodega y entidad son el destino). El sentido lo dicta el factor del tipo de
     /// movimiento, que el dominio no lee: lo recibe ya resuelto.

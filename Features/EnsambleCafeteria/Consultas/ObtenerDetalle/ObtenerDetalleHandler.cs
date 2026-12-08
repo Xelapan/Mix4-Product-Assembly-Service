@@ -50,6 +50,8 @@ public class ObtenerDetalleHandler(
                 IdRecepcion = d.IdRecepcion,
                 IdEntrega = d.IdEntrega,
                 IdMovimientoMotivo = d.IdMovimientoMotivo,
+                IdTrasladoEgreso = d.IdTrasladoEgreso,
+                IdTrasladoIngreso = d.IdTrasladoIngreso,
                 IdResponsable = d.IdResponsable,
                 IdEnsamble = d.IdEnsamble,
                 FechaAplicado = d.FechaAplicado,

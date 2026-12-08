@@ -6,7 +6,8 @@ namespace mix4_product_assembly_service.Domain.Calculo.Aplicacion;
 
 /// <summary>Los cinco movimientos de una aplicación, listos para escribir.</summary>
 public sealed record MovimientosPlaneados(
-    MovimientoDomain Egreso, MovimientoDomain Ingreso, MovimientoDomain Recepcion, MovimientoDomain Entrega, MovimientoDomain Motivo);
+    MovimientoDomain Egreso, MovimientoDomain Ingreso, MovimientoDomain Recepcion, MovimientoDomain Entrega, MovimientoDomain Motivo,
+    MovimientoDomain? TrasladoEgreso = null, MovimientoDomain? TrasladoIngreso = null);
 
 /// <summary>
 /// Arma los cinco movimientos de aplicar un ensamble a partir de su cálculo. Puro: no lee ni escribe nada.
@@ -54,7 +55,20 @@ public static class PlanAplicacion
             movimientoMotivo.IncluirRenglon(item.IdArticulo, item.Cantidad, item.Precio, item.CostoUnitario);
         }
 
-        return new MovimientosPlaneados(egreso, ingreso, recepcion, entrega, movimientoMotivo);
+        MovimientoDomain? trasladoEgreso = null;
+        MovimientoDomain? trasladoIngreso = null;
+        if (calculo.IdPanaderiaHermana is { } idPanaderia && calculo.Traslados.Count > 0)
+        {
+            trasladoEgreso = MovimientoDomain.TrasladoEgreso(fecha, idPanaderia, idBodega, observacion, idUsuario, tipos.TrasladoEgreso);
+            trasladoIngreso = MovimientoDomain.TrasladoIngreso(fecha, idBodega, idPanaderia, observacion, idUsuario, tipos.TrasladoIngreso);
+            foreach (var traslado in calculo.Traslados)
+            {
+                trasladoEgreso.IncluirRenglon(traslado.IdArticulo, traslado.Cantidad, traslado.Precio, traslado.Costo);
+                trasladoIngreso.IncluirRenglon(traslado.IdArticulo, traslado.Cantidad, traslado.Precio, traslado.Costo);
+            }
+        }
+
+        return new MovimientosPlaneados(egreso, ingreso, recepcion, entrega, movimientoMotivo, trasladoEgreso, trasladoIngreso);
     }
 
     /// <summary>

@@ -52,6 +52,14 @@ public class AplicadorEnsamble(
         var fecha = reloj.Ahora();
         var plan = PlanAplicacion.Armar(ensamblePos, resultado, tipos.Value, idUsuario, fecha, sentidoMotivo, responsable.Nombre);
 
+        int? idTrasladoEgreso = null;
+        int? idTrasladoIngreso = null;
+        if (plan.TrasladoEgreso is not null && plan.TrasladoIngreso is not null)
+        {
+            idTrasladoEgreso = await movimientos.RegistrarAsync(plan.TrasladoEgreso, ct);
+            idTrasladoIngreso = await movimientos.RegistrarAsync(plan.TrasladoIngreso, ct);
+        }
+
         var idEgreso = await movimientos.RegistrarAsync(plan.Egreso, ct);
         var idIngreso = await movimientos.RegistrarAsync(plan.Ingreso, ct);
         var idEnsamble = await movimientos.RegistrarEnsambleAsync(idIngreso, idEgreso, ct);
@@ -62,7 +70,9 @@ public class AplicadorEnsamble(
         // El destino recibe y luego consume lo recibido: va después de la recepción para que el saldo no pase por negativo.
         var idMovimientoMotivo = await movimientos.RegistrarAsync(plan.Motivo, ct);
 
-        var aplicados = new MovimientosAplicados(idEgreso, idIngreso, idEnsamble, idRecepcion, idEntrega, idMovimientoMotivo);
+        var aplicados = new MovimientosAplicados(
+            idEgreso, idIngreso, idEnsamble, idRecepcion, idEntrega, idMovimientoMotivo,
+            idTrasladoEgreso, idTrasladoIngreso);
         ensamblePos.Aplicar(resultado, aplicados, fecha, responsable.IdEntidad, idUsuario.ToString(), idUsuarioMix4);
 
         try

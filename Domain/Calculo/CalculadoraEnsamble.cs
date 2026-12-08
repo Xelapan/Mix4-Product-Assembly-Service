@@ -15,7 +15,7 @@ public static class CalculadoraEnsamble
 
         var materiasPrimas = Consolidar(items.Where(i => i.Estado == EstadoItem.ConFormula));
 
-        var faltantes = CalcularFaltantes(materiasPrimas, entrada.Existencias);
+        var (faltantes, traslados) = CalcularFaltantesYTraslados(materiasPrimas, entrada);
         var conFaltante = faltantes.Select(f => f.IdArticulo).ToHashSet();
         materiasPrimas = materiasPrimas
             .Select(m => m with { ConFaltante = conFaltante.Contains(m.Clave.IdArticulo) })
@@ -37,27 +37,47 @@ public static class CalculadoraEnsamble
         return new ResultadoCalculo(idBodega, items, materiasPrimas, faltantes, cuadre,
             totalMateriasPrimas, totalItems,
             EsAplicable: faltantes.Count == 0 && cuadre.Cuadra && !hayErrorConfiguracion, Motivos: motivos,
-            Existencias: entrada.Existencias);
+            Existencias: entrada.Existencias,
+            IdPanaderiaHermana: entrada.IdPanaderiaHermana,
+            TrasladosRequeridos: traslados);
     }
 
     /// <summary>
     /// Por artículo (normal + gasto): requerido = Σ cantidades; existencia ausente = 0; faltante si
-    /// requerido &gt; existencia. Orden: el de las materias primas.
+    /// requerido &gt; existencia. Si la cafetería tiene panadería hermana y el artículo está cubierto,
+    /// el faltante se convierte en traslado sin generar advertencia. Orden: el de las materias primas.
     /// </summary>
-    private static List<Faltante> CalcularFaltantes(
-        IReadOnlyList<LineaMateriaPrima> materiasPrimas, IReadOnlyDictionary<int, Cantidad> existencias) =>
-        materiasPrimas
-            .GroupBy(m => m.Clave.IdArticulo)
-            .Select(g =>
+    private static (List<Faltante> Faltantes, List<TrasladoMateriaPrima> Traslados) CalcularFaltantesYTraslados(
+        IReadOnlyList<LineaMateriaPrima> materiasPrimas, EntradaCalculo entrada)
+    {
+        var faltantes = new List<Faltante>();
+        var traslados = new List<TrasladoMateriaPrima>();
+        var cubiertos = entrada.IdPanaderiaHermana is not null
+            ? entrada.ArticulosCubiertosPorPanaderia
+            : null;
+
+        foreach (var g in materiasPrimas.GroupBy(m => m.Clave.IdArticulo))
+        {
+            var requerido = g.Aggregate(Cantidad.Cero, (s, m) => s + m.Cantidad);
+            var existencia = entrada.Existencias.GetValueOrDefault(g.Key);
+            if (!(requerido > existencia))
+                continue;
+
+            var primera = g.FirstOrDefault(m => !m.Clave.Gasto) ?? g.First();
+            if (cubiertos is not null && cubiertos.Contains(g.Key))
             {
-                var requerido = g.Aggregate(Cantidad.Cero, (s, m) => s + m.Cantidad);
-                var existencia = existencias.GetValueOrDefault(g.Key);
-                var nombre = (g.FirstOrDefault(m => !m.Clave.Gasto) ?? g.First()).Nombre;
-                return (Requerido: requerido, Existencia: existencia, Nombre: nombre, Id: g.Key);
-            })
-            .Where(x => x.Requerido > x.Existencia)
-            .Select(x => new Faltante(x.Id, x.Nombre, x.Requerido, x.Existencia, x.Requerido - x.Existencia))
-            .ToList();
+                var disponible = existencia.Valor > 0 ? existencia : Cantidad.Cero;
+                traslados.Add(new TrasladoMateriaPrima(
+                    g.Key, primera.Nombre, requerido - disponible, primera.Costo, primera.Precio));
+            }
+            else
+            {
+                faltantes.Add(new Faltante(g.Key, primera.Nombre, requerido, existencia, requerido - existencia));
+            }
+        }
+
+        return (faltantes, traslados);
+    }
 
     private static IEnumerable<ItemSolicitado> Agrupar(IEnumerable<ItemSolicitado> items) =>
         items.GroupBy(i => i.IdArticulo)

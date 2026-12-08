@@ -17,5 +17,6 @@ internal sealed class ArticuloConfiguration : IEntityTypeConfiguration<Articulo>
         builder.Property(a => a.Debaja);
         builder.Property(a => a.AliasPos);
         builder.Property(a => a.IdCategoriaArticulo);
+        builder.Property(a => a.IdCategoriaPos);
     }
 }

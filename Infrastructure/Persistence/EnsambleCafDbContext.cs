@@ -16,6 +16,7 @@ public class EnsambleCafDbContext(DbContextOptions<EnsambleCafDbContext> options
     public DbSet<Existencia> Existencias => Set<Existencia>();
     public DbSet<LineaFormulacion> LineasFormulacion => Set<LineaFormulacion>();
     public DbSet<Entidad> Entidades => Set<Entidad>();
+    public DbSet<CategoriaArticulo> CategoriasArticulo => Set<CategoriaArticulo>();
     public DbSet<UsuarioEntidad> UsuariosEntidades => Set<UsuarioEntidad>();
     public DbSet<TipoMovimiento> TiposMovimiento => Set<TipoMovimiento>();
     public DbSet<OpcionPos> OpcionesPos => Set<OpcionPos>();
@@ -41,6 +42,7 @@ public class EnsambleCafDbContext(DbContextOptions<EnsambleCafDbContext> options
         modelBuilder.ApplyConfiguration(new ExistenciaConfiguration());
         modelBuilder.ApplyConfiguration(new LineaFormulacionConfiguration());
         modelBuilder.ApplyConfiguration(new EntidadConfiguration());
+        modelBuilder.ApplyConfiguration(new CategoriaArticuloConfiguration());
         modelBuilder.ApplyConfiguration(new UsuarioEntidadConfiguration());
         modelBuilder.ApplyConfiguration(new TipoMovimientoConfiguration());
         modelBuilder.ApplyConfiguration(new OpcionPosConfiguration());

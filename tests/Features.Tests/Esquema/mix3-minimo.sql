@@ -10,6 +10,7 @@ IF OBJECT_ID('dbo.Pro_Formulacion', 'U') IS NOT NULL DROP TABLE dbo.Pro_Formulac
 IF OBJECT_ID('dbo.Gen_Articulo', 'U') IS NOT NULL DROP TABLE dbo.Gen_Articulo;
 IF OBJECT_ID('dbo.Inv_Existencias', 'U') IS NOT NULL DROP TABLE dbo.Inv_Existencias;
 IF OBJECT_ID('dbo.Inv_TipoMov', 'U') IS NOT NULL DROP TABLE dbo.Inv_TipoMov;
+IF OBJECT_ID('dbo.Gen_CategoriaArticulo', 'U') IS NOT NULL DROP TABLE dbo.Gen_CategoriaArticulo;
 IF OBJECT_ID('dbo.Gen_Entidad', 'U') IS NOT NULL DROP TABLE dbo.Gen_Entidad;
 IF OBJECT_ID('dbo.Gen_TipoEntidad', 'U') IS NOT NULL DROP TABLE dbo.Gen_TipoEntidad;
 IF OBJECT_ID('dbo.Gen_empresa', 'U') IS NOT NULL DROP TABLE dbo.Gen_empresa;
@@ -32,7 +33,8 @@ CREATE TABLE dbo.Gen_Entidad (
     IdTipoEntidad INT NULL,
     IdEmpresa INT NULL,
     IdTipoBodega INT NULL,
-    Debaja DATETIME NULL
+    Debaja DATETIME NULL,
+    IdPadre INT NULL
 );
 
 CREATE TABLE dbo.Sis_UsuarioEntidades (
@@ -50,6 +52,15 @@ CREATE TABLE dbo.Gen_Articulo (
     Precio DECIMAL(18,5) NOT NULL DEFAULT 0,
     AliasPos VARCHAR(36) NULL,
     IdCategoriaArticulo INT NULL,
+    Debaja DATETIME NULL,
+    IdCategoriaPos CHAR(36) NULL
+);
+
+CREATE TABLE dbo.Gen_CategoriaArticulo (
+    IdCategoriaArticulo INT NOT NULL PRIMARY KEY,
+    Nombre VARCHAR(100) NOT NULL,
+    IdPadre INT NULL,
+    uuid VARCHAR(36) NULL,
     Debaja DATETIME NULL
 );
 
@@ -289,20 +300,25 @@ INSERT INTO dbo.Gen_TipoEntidad (IdTipoEntidad, Nombre, EsBodega) VALUES
 (21, 'Area', 0);
 
 -- Entidades / Bodegas
-INSERT INTO dbo.Gen_Entidad (IdEntidad, Codigo, Nombre, IdTipoEntidad, IdEmpresa, IdTipoBodega, Debaja) VALUES
-(59, '111CAF', 'Cafeteria Esperanza', 5, 1, NULL, NULL),
-(269, '101CAF', 'Cafeteria Parque Central', 5, 1, NULL, NULL),
-(70373, 'GTH', 'GTH', 13, 1, NULL, NULL),
-(170, 'DIRECCION', 'DIRECCION', 9, 1, NULL, NULL),
-(60, '112CAF', 'Cafeteria Eureka', 5, 1, NULL, '2023-11-07 10:43:45'),
-(99920, 'E20', 'Entidad Tipo 20', 20, 1, NULL, NULL),
-(98001, '7499', 'Responsable Alta', 8, 1, NULL, NULL),
-(98002, '7500', 'Responsable Baja', 8, 1, NULL, '2023-11-07 10:43:45'),
-(98003, '7501', 'Entidad Otro Tipo', 17, 1, NULL, NULL),
-(98004, '7600', 'Responsable Repetido A', 8, 1, NULL, NULL),
-(98005, '7600', 'Responsable Repetido B', 8, 1, NULL, NULL),
-(98006, '2987654321012', 'Colaborador Con DPI', 10, 1, NULL, NULL),
-(98007, 'EMP48217', 'Responsable Privacidad', 8, 1, NULL, NULL);
+INSERT INTO dbo.Gen_Entidad (IdEntidad, Codigo, Nombre, IdTipoEntidad, IdEmpresa, IdTipoBodega, Debaja, IdPadre) VALUES
+(59, '111CAF', 'Cafeteria Esperanza', 5, 1, NULL, NULL, 70368),
+(162, '111ESP', 'Panaderia Esperanza', 4, 1, NULL, NULL, 70368),
+(269, '101CAF', 'Cafeteria Parque Central', 5, 1, NULL, NULL, NULL),
+(70373, 'GTH', 'GTH', 13, 1, NULL, NULL, NULL),
+(170, 'DIRECCION', 'DIRECCION', 9, 1, NULL, NULL, NULL),
+(60, '112CAF', 'Cafeteria Eureka', 5, 1, NULL, '2023-11-07 10:43:45', NULL),
+(99920, 'E20', 'Entidad Tipo 20', 20, 1, NULL, NULL, NULL),
+(98001, '7499', 'Responsable Alta', 8, 1, NULL, NULL, NULL),
+(98002, '7500', 'Responsable Baja', 8, 1, NULL, '2023-11-07 10:43:45', NULL),
+(98003, '7501', 'Entidad Otro Tipo', 17, 1, NULL, NULL, NULL),
+(98004, '7600', 'Responsable Repetido A', 8, 1, NULL, NULL, NULL),
+(98005, '7600', 'Responsable Repetido B', 8, 1, NULL, NULL, NULL),
+(98006, '2987654321012', 'Colaborador Con DPI', 10, 1, NULL, NULL, NULL),
+(98007, 'EMP48217', 'Responsable Privacidad', 8, 1, NULL, NULL, NULL);
+
+INSERT INTO dbo.Gen_CategoriaArticulo (IdCategoriaArticulo, Nombre, IdPadre, uuid, Debaja) VALUES
+(54, 'Panaderia', 19, 'a39bce51-c489-11e2-a2ad-002719b373e4', NULL),
+(106, 'Pan Pequeno', 54, 'd45037cc-dcdb-11e2-8598-002719b373e4', NULL);
 
 -- Usuarios de prueba y asignación de bodegas
 -- Usuario A: asignado a 59
@@ -331,7 +347,9 @@ INSERT INTO dbo.Inv_TipoMov (IdTipoMov, Nombre, Factor, Debaja) VALUES
 (16, 'Promociones', -1, NULL),
 (1116, 'Control de Calidad DEIN', -1, NULL),
 (1129, 'Degustaciones', -1, NULL),
-(44, 'Retirado', -1, '2015-06-01 10:30:33');
+(44, 'Retirado', -1, '2015-06-01 10:30:33'),
+(19, 'Traslado', 1, NULL),
+(20, 'Traslado', -1, NULL);
 
 -- Artículos Platos Fuertes y Opciones
 INSERT INTO dbo.Gen_Articulo (IdArticulo, Codigo, Nombre, AliasPos, IdCategoriaArticulo, Costo, Precio, Debaja) VALUES

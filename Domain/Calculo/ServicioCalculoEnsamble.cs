@@ -8,7 +8,10 @@ namespace mix4_product_assembly_service.Domain.Calculo;
 /// <see cref="CalculadoraEnsamble"/>. No escribe nada.
 /// </summary>
 public sealed class ServicioCalculoEnsamble(
-    IFormulaciones formulaciones, ICatalogoArticulos catalogo, IExistencias existencias)
+    IFormulaciones formulaciones,
+    ICatalogoArticulos catalogo,
+    IExistencias existencias,
+    IAbastecimientoPanaderia? abastecimientoPanaderia = null)
 {
     /// <summary>
     /// Agrupa <paramref name="items"/> y <paramref name="adicionales"/> por artículo, lee las formulaciones
@@ -30,7 +33,8 @@ public sealed class ServicioCalculoEnsamble(
         var lectura = await LeerAsync(idBodega, [agrupados], ct);
 
         return CalculadoraEnsamble.Calcular(idBodega,
-            new EntradaCalculo(agrupados, lectura.Formulaciones[0], lectura.Catalogo, lectura.Existencias));
+            new EntradaCalculo(agrupados, lectura.Formulaciones[0], lectura.Catalogo, lectura.Existencias,
+                lectura.IdPanaderiaHermana, lectura.ArticulosCubiertos));
     }
 
     /// <summary>
@@ -53,9 +57,11 @@ public sealed class ServicioCalculoEnsamble(
 
         return (
             CalculadoraEnsamble.Calcular(idBodega,
-                new EntradaCalculo(ensamblePos, lectura.Formulaciones[0], lectura.Catalogo, lectura.Existencias)),
+                new EntradaCalculo(ensamblePos, lectura.Formulaciones[0], lectura.Catalogo, lectura.Existencias,
+                    lectura.IdPanaderiaHermana, lectura.ArticulosCubiertos)),
             CalculadoraEnsamble.Calcular(idBodega,
-                new EntradaCalculo(total, lectura.Formulaciones[1], lectura.Catalogo, lectura.Existencias)));
+                new EntradaCalculo(total, lectura.Formulaciones[1], lectura.Catalogo, lectura.Existencias,
+                    lectura.IdPanaderiaHermana, lectura.ArticulosCubiertos)));
     }
 
     /// <summary>
@@ -111,7 +117,9 @@ public sealed class ServicioCalculoEnsamble(
     private sealed record Lectura(
         IReadOnlyList<IReadOnlyDictionary<int, FormulacionArticulo>> Formulaciones,
         IReadOnlyDictionary<int, ArticuloCatalogo> Catalogo,
-        IReadOnlyDictionary<int, Cantidad> Existencias);
+        IReadOnlyDictionary<int, Cantidad> Existencias,
+        int? IdPanaderiaHermana = null,
+        IReadOnlySet<int>? ArticulosCubiertos = null);
 
     // Los conjuntos comparten ítems: cada par (artículo, cantidad) se pide una sola vez, en una única llamada al puerto.
     private async Task<Lectura> LeerAsync(
@@ -138,9 +146,20 @@ public sealed class ServicioCalculoEnsamble(
         if (ausente is not null)
             throw new ReglaNegocioException($"El artículo {ausente} no existe en el catálogo.");
 
-        var existenciasPorArticulo = await existencias.ObtenerAsync(idBodega, IdsMateriasPrimas(cache.Values), ct);
+        var idsMateriasPrimas = IdsMateriasPrimas(cache.Values);
+        var existenciasPorArticulo = await existencias.ObtenerAsync(idBodega, idsMateriasPrimas, ct);
 
-        return new Lectura(formulacionesPorConjunto, catalogoPorArticulo, existenciasPorArticulo);
+        int? idPanaderiaHermana = null;
+        IReadOnlySet<int>? articulosCubiertos = null;
+        if (abastecimientoPanaderia is not null && idsMateriasPrimas.Count > 0)
+        {
+            idPanaderiaHermana = await abastecimientoPanaderia.ObtenerPanaderiaHermanaAsync(idBodega, ct);
+            if (idPanaderiaHermana is not null)
+                articulosCubiertos = await abastecimientoPanaderia.ObtenerArticulosCubiertosAsync(idsMateriasPrimas, ct);
+        }
+
+        return new Lectura(formulacionesPorConjunto, catalogoPorArticulo, existenciasPorArticulo,
+            idPanaderiaHermana, articulosCubiertos);
     }
 
     private static List<ItemSolicitado> Agrupar(IEnumerable<ItemSolicitado> items) =>

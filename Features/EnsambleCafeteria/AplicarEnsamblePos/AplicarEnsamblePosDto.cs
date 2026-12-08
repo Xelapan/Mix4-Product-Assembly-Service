@@ -23,7 +23,9 @@ public sealed record AplicarEnsamblePosDto(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MovimientoAplicadoDto? Recepcion,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MovimientoAplicadoDto? Entrega,
     MovimientoAplicadoDto MovimientoMotivo,
-    Responsable Responsable)
+    Responsable Responsable,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MovimientoAplicadoDto? TrasladoEgreso = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MovimientoAplicadoDto? TrasladoIngreso = null)
 {
     public static AplicarEnsamblePosDto Desde(
         EnsamblePos ensamblePos, MovimientosPlaneados plan, MovimientosAplicados ids, Responsable responsable) => new(
@@ -36,5 +38,7 @@ public sealed record AplicarEnsamblePosDto(
         MovimientoAplicadoDto.Desde(ids.IdRecepcion, plan.Recepcion),
         MovimientoAplicadoDto.Desde(ids.IdEntrega, plan.Entrega),
         MovimientoAplicadoDto.Desde(ids.IdMovimientoMotivo, plan.Motivo),
-        responsable);
+        responsable,
+        ids.IdTrasladoEgreso is { } idTe && plan.TrasladoEgreso is not null ? MovimientoAplicadoDto.Desde(idTe, plan.TrasladoEgreso) : null,
+        ids.IdTrasladoIngreso is { } idTi && plan.TrasladoIngreso is not null ? MovimientoAplicadoDto.Desde(idTi, plan.TrasladoIngreso) : null);
 }

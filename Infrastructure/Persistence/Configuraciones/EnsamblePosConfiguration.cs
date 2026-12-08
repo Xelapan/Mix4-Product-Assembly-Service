@@ -91,6 +91,14 @@ public class EnsamblePosConfiguration : IEntityTypeConfiguration<EnsamblePos>
             .HasColumnName("IdMovimientoMotivo")
             .IsRequired(false);
 
+        builder.Property(e => e.IdTrasladoEgreso)
+            .HasColumnName("IdTrasladoEgreso")
+            .IsRequired(false);
+
+        builder.Property(e => e.IdTrasladoIngreso)
+            .HasColumnName("IdTrasladoIngreso")
+            .IsRequired(false);
+
         builder.Property(e => e.IdResponsable)
             .HasColumnName("IdResponsable")
             .IsRequired(false);

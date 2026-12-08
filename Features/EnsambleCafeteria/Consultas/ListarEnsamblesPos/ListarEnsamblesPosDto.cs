@@ -30,6 +30,8 @@ public sealed record EnsamblePosListadoDto
     public int? IdRecepcion { get; init; }
     public int? IdEntrega { get; init; }
     public int? IdMovimientoMotivo { get; init; }
+    public int? IdTrasladoEgreso { get; init; }
+    public int? IdTrasladoIngreso { get; init; }
     public int? IdResponsable { get; init; }
 
     /// <summary>Nombre del responsable; nunca su código de empleado.</summary>
@@ -88,6 +90,8 @@ public sealed class EnsamblePosListadoFila
     public int? IdRecepcion { get; set; }
     public int? IdEntrega { get; set; }
     public int? IdMovimientoMotivo { get; set; }
+    public int? IdTrasladoEgreso { get; set; }
+    public int? IdTrasladoIngreso { get; set; }
     public int? IdResponsable { get; set; }
     public EstadoRevision EstadoRevision { get; set; }
     public TipoMotivoRevision? TipoMotivoRevision { get; set; }

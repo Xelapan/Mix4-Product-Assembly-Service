@@ -40,6 +40,9 @@ public sealed record LineaMateriaPrima(
 /// <summary>Faltante por artículo (normal + gasto). Falta = A5(Requerido − Existencia).</summary>
 public sealed record Faltante(int IdArticulo, string Nombre, Cantidad Requerido, Cantidad Existencia, Cantidad Falta);
 
+/// <summary>Materia prima a trasladar desde la panadería hermana hacia la cafetería antes de consumir.</summary>
+public sealed record TrasladoMateriaPrima(int IdArticulo, string Nombre, Cantidad Cantidad, Monto Costo, Monto Precio);
+
 /// <summary>Cuadre entre materias primas e ítems con fórmula.</summary>
 public sealed record Cuadre(
     Monto TotalMateriasPrimas,
@@ -87,8 +90,11 @@ public sealed record ResultadoCalculo(
     Monto TotalItems,
     bool EsAplicable,
     IReadOnlyList<string> Motivos,
-    IReadOnlyDictionary<int, Cantidad> Existencias)
+    IReadOnlyDictionary<int, Cantidad> Existencias,
+    int? IdPanaderiaHermana = null,
+    IReadOnlyList<TrasladoMateriaPrima>? TrasladosRequeridos = null)
 {
+    public IReadOnlyList<TrasladoMateriaPrima> Traslados => TrasladosRequeridos ?? [];
     /// <summary>Lo único que impide aplicar son faltantes de existencia: sin errores de configuración y con el costo cuadrado.</summary>
     public bool EsAplicableSinExistencia =>
         (Cuadre is null || Cuadre.Cuadra) && Items.All(i => i.Estado != EstadoItem.ErrorConfiguracion);
