@@ -1,6 +1,9 @@
 <!--
 Sync Impact Report
-- Version change: 3.7.1 → 4.0.0 (MAJOR: XI retira la auto-aplicación en segundo plano y redefine el rol de historial)
+- Version change: 4.0.0 → 4.1.0 (MINOR: IX suma Gen_CategoriaArticulo de solo lectura para abastecimiento desde panadería hermana)
+  - IX: se suma `Gen_CategoriaArticulo` (solo `IdCategoriaArticulo`, `IdPadre`, `uuid` y `Debaja`, lectura `AsNoTracking`)
+    para identificar las materias primas cubiertas por traslado automático desde la panadería hermana.
+- Cambio anterior 3.7.1 → 4.0.0 (MAJOR: XI retira la auto-aplicación en segundo plano y redefine el rol de historial)
   - XI: se retira la excepción de auto-aplicación en segundo plano (`AutoAplicacionWorker` eliminado). El rol
     `INV_ensamblePos.validar` (comparado *case-insensitive* en el servidor) consulta en solo lectura el historial
     de ensambles `Completado` y `Aplicado` cuyas bodegas destino estén asignadas al usuario y dentro de
@@ -166,7 +169,8 @@ contradice ese documento, el documento prevalece.
   `Gen_TipoEntidad`, `Gen_empresa`, `Sis_UsuarioEntidades`, `Inv_TipoMov`, `Pos_Opcion`,
   `Pos_OpcionTipo`, `aspnet_Users` (solo `UserId` y `UserName`, lectura), `Gen_Multiplos` (solo
   `IdArticulo`, `IdUnidadMedida` e `IdTipoMultiplo`, lectura), `Gen_UnidadMedida` (solo `IdUnidadMedida` y
-  `Nombre`, lectura), `Pro_ObtenerFormulacion`, `Pos_BusquedaOpcion` y `Gen_BusquedaBodegas` se mapean solo en
+  `Nombre`, lectura), `Gen_CategoriaArticulo` (solo `IdCategoriaArticulo`, `IdPadre`, `uuid` y `Debaja`, lectura),
+  `Pro_ObtenerFormulacion`, `Pos_BusquedaOpcion` y `Gen_BusquedaBodegas` se mapean solo en
   `Infrastructure/Persistence` y se acceden con EF Core dentro de la misma transacción del `DbContext`. Las
   escrituras y las llamadas a SPs MUST vivir en `Infrastructure/Persistence`; los slices de consulta (`IQuery`)
   MAY leer esos modelos directamente con LINQ y `AsNoTracking`, sin escribir.
@@ -285,4 +289,4 @@ duplicar su lógica de formulación produce divergencias de cantidades.
 - Toda revisión de código MUST verificar cumplimiento; cualquier excepción se documenta en la
   sección "Complexity Tracking" del plan correspondiente con su justificación.
 
-**Version**: 4.0.0 | **Ratified**: 2026-10-26 | **Last Amended**: 2026-12-07
+**Version**: 4.1.0 | **Ratified**: 2026-10-26 | **Last Amended**: 2026-12-08
