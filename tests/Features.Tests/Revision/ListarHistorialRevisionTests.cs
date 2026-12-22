@@ -191,4 +191,90 @@ public class ListarHistorialRevisionTests(BaseDatos004Fixture fixture)
             .ToList();
         ids.ShouldContain(aplicadoDireccion);
     }
+
+    [Fact]
+    public async Task Filtro_por_idMotivo_configurable_no_43_ni_46_funciona_en_listado_y_en_historial()
+    {
+        var hoy = DateTime.Today;
+        var conMotivo1116 = await CrearAplicadoAsync(Gth, hoy.AddHours(7));
+        await Siembra1052.FijarMotivoAsync(Cs, conMotivo1116, 1116);
+        var conMotivo43 = await CrearAplicadoAsync(Gth, hoy.AddHours(8));
+
+        using var factory = new ApiFactoryAplicar(fixture);
+        using var operador = Cliente(factory, TokenPruebas.GenerarTokenUsuarioA());
+        using var soloGth = Cliente(factory, TokenPruebas.GenerarTokenRevisorSoloGth());
+
+        var inicio = hoy.AddDays(-1).ToString("yyyy-MM-dd");
+        var fin = hoy.AddDays(1).ToString("yyyy-MM-dd");
+
+        var listado = await ObtenerJsonAsync(await operador.GetAsync(
+            $"/api/ensambles/pos?fechaInicio={inicio}&fechaFin={fin}&idMotivo=1116&tamano=100"));
+        var elementosListado = listado.GetProperty("elementos").EnumerateArray().ToList();
+        var idsListado = elementosListado.Select(e => e.GetProperty("idEnsamblePos").GetInt32()).ToList();
+        idsListado.ShouldContain(conMotivo1116);
+        idsListado.ShouldNotContain(conMotivo43);
+        elementosListado.Single(e => e.GetProperty("idEnsamblePos").GetInt32() == conMotivo1116)
+            .GetProperty("motivo").GetString().ShouldBe("Control de Calidad DEIN");
+
+        var historial = await ObtenerJsonAsync(await soloGth.GetAsync(
+            $"/api/ensambles/pos/revision/historial?fechaInicio={inicio}&fechaFin={fin}&idMotivo=1116&tamano=100"));
+        var elementosHistorial = historial.GetProperty("elementos").EnumerateArray().ToList();
+        var idsHistorial = elementosHistorial.Select(e => e.GetProperty("idEnsamblePos").GetInt32()).ToList();
+        idsHistorial.ShouldContain(conMotivo1116);
+        idsHistorial.ShouldNotContain(conMotivo43);
+        elementosHistorial.Single(e => e.GetProperty("idEnsamblePos").GetInt32() == conMotivo1116)
+            .GetProperty("motivo").GetString().ShouldBe("Control de Calidad DEIN");
+    }
+
+    [Fact]
+    public async Task Ordenar_historial_por_fechaCompletado_y_usuarioCompletado_responde_200()
+    {
+        var hoy = DateTime.Today;
+        await CrearCompletadoAsync(Gth, hoy.AddHours(8));
+
+        using var factory = new ApiFactoryAplicar(fixture);
+        using var soloGth = Cliente(factory, TokenPruebas.GenerarTokenRevisorSoloGth());
+
+        var inicio = hoy.AddDays(-1).ToString("yyyy-MM-dd");
+        var fin = hoy.AddDays(1).ToString("yyyy-MM-dd");
+
+        await ObtenerJsonAsync(await soloGth.GetAsync(
+            $"/api/ensambles/pos/revision/historial?fechaInicio={inicio}&fechaFin={fin}&ordenarPor=fechaCompletado&direccion=desc"));
+        await ObtenerJsonAsync(await soloGth.GetAsync(
+            $"/api/ensambles/pos/revision/historial?fechaInicio={inicio}&fechaFin={fin}&ordenarPor=usuarioCompletado&direccion=asc"));
+    }
+
+    [Fact]
+    public async Task Motivo_dado_de_baja_usado_en_ensamble_aparece_en_catalogo_para_filtros_y_filtra_correctamente()
+    {
+        var hoy = DateTime.Today;
+        var conMotivoBaja = await CrearAplicadoAsync(Gth, hoy.AddHours(7));
+        await Siembra1052.FijarMotivoAsync(Cs, conMotivoBaja, 44);
+
+        using var factory = new ApiFactoryAplicar(fixture);
+        using var operador = Cliente(factory, TokenPruebas.GenerarTokenUsuarioA());
+        using var soloGth = Cliente(factory, TokenPruebas.GenerarTokenRevisorSoloGth());
+
+        var catalogoActivos = await ObtenerJsonAsync(await operador.GetAsync("/api/ensambles/catalogos/motivos"));
+        catalogoActivos.EnumerateArray().Select(m => m.GetProperty("idMotivo").GetInt32()).ShouldNotContain(44);
+
+        var catalogoFiltros = await ObtenerJsonAsync(await operador.GetAsync("/api/ensambles/catalogos/motivos?soloUsados=true"));
+        var idsCatalogoFiltros = catalogoFiltros.EnumerateArray().Select(m => m.GetProperty("idMotivo").GetInt32()).ToList();
+        idsCatalogoFiltros.ShouldContain(44);
+        idsCatalogoFiltros.ShouldNotContain(16);
+        idsCatalogoFiltros.ShouldNotContain(1129);
+
+        var inicio = hoy.AddDays(-1).ToString("yyyy-MM-dd");
+        var fin = hoy.AddDays(1).ToString("yyyy-MM-dd");
+
+        var listado = await ObtenerJsonAsync(await operador.GetAsync(
+            $"/api/ensambles/pos?fechaInicio={inicio}&fechaFin={fin}&idMotivo=44&tamano=100"));
+        listado.GetProperty("elementos").EnumerateArray().Select(e => e.GetProperty("idEnsamblePos").GetInt32())
+            .ShouldContain(conMotivoBaja);
+
+        var historial = await ObtenerJsonAsync(await soloGth.GetAsync(
+            $"/api/ensambles/pos/revision/historial?fechaInicio={inicio}&fechaFin={fin}&idMotivo=44&tamano=100"));
+        historial.GetProperty("elementos").EnumerateArray().Select(e => e.GetProperty("idEnsamblePos").GetInt32())
+            .ShouldContain(conMotivoBaja);
+    }
 }

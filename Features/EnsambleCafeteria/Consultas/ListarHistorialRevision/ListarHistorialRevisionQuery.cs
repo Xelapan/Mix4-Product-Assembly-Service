@@ -33,8 +33,8 @@ public sealed record ListarHistorialRevisionQuery(
 {
     public static readonly string[] CamposOrden =
     [
-        "idEnsamblePos", "fecha", "fechaAplicado",
-        "bodega", "usuario", "usuarioAplico", "responsable",
+        "idEnsamblePos", "fecha", "fechaAplicado", "fechaCompletado",
+        "bodega", "usuario", "usuarioAplico", "usuarioCompletado", "responsable",
         "motivo", "destino", "renglones", "costo", "estado"
     ];
 

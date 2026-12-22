@@ -68,9 +68,7 @@ public class ListarEnsamblesPosHandler(
 
         if (request.IdMotivo is { } idMotivo)
         {
-            Motivo motivo;
-            try { motivo = Motivo.De(idMotivo); }
-            catch (ReglaNegocioException) { return vacia; }
+            var motivo = Motivo.Reconstruir(idMotivo);
             ensamblesPos = ensamblesPos.Where(d => d.Motivo == motivo);
         }
 
