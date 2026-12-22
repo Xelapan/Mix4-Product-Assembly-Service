@@ -38,10 +38,7 @@ public class ObtenerOpcionesPlatilloHandler(
 
         var aliasPos = articulo.AliasPos.Trim();
 
-        var tipos = await db.Set<TipoOpcionFila>()
-            .FromSql($"exec Pos_BusquedaOpcion @TipoBusqueda = 1, @idarticulo = {aliasPos}")
-            .AsNoTracking()
-            .ToListAsync(cancellationToken);
+        var tipos = await db.ObtenerTiposOpcionAsync(aliasPos, cancellationToken);
 
         if (tipos.Count == 0)
         {
@@ -51,10 +48,7 @@ public class ObtenerOpcionesPlatilloHandler(
         var opcionesPorTipo = new List<(TipoOpcionFila Tipo, List<OpcionFila> Filas)>();
         foreach (var tipo in tipos)
         {
-            var filas = await db.Set<OpcionFila>()
-                .FromSql($"exec Pos_BusquedaOpcion @TipoBusqueda = 2, @idarticulo = {aliasPos}, @idopciontipo = {tipo.IdOpcionTipo}")
-                .AsNoTracking()
-                .ToListAsync(cancellationToken);
+            var filas = await db.ObtenerOpcionesPorTipoAsync(aliasPos, tipo.IdOpcionTipo, cancellationToken);
             opcionesPorTipo.Add((tipo, filas));
         }
 
@@ -62,7 +56,7 @@ public class ObtenerOpcionesPlatilloHandler(
         var idsArticulo = opcionesPorTipo.SelectMany(t => t.Filas).Select(f => f.IdArticulo).Distinct().ToList();
         var conFormula = (await db.Formulaciones
                 .AsNoTracking()
-                .Where(f => idsArticulo.Contains(f.IdArticulo) && f.IdEstado == 4 && f.Debaja == null)
+                .Where(f => idsArticulo.Contains(f.IdArticulo) && f.IdEstado == 4 && f.Debaja == null && f.Articulo.Debaja == null)
                 .Select(f => f.IdArticulo)
                 .Distinct()
                 .ToListAsync(cancellationToken))

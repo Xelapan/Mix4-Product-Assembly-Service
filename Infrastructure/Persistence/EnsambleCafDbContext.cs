@@ -20,6 +20,7 @@ public class EnsambleCafDbContext(DbContextOptions<EnsambleCafDbContext> options
     public DbSet<UsuarioEntidad> UsuariosEntidades => Set<UsuarioEntidad>();
     public DbSet<TipoMovimiento> TiposMovimiento => Set<TipoMovimiento>();
     public DbSet<OpcionPos> OpcionesPos => Set<OpcionPos>();
+    public DbSet<OpcionTipoPos> TiposOpcionPos => Set<OpcionTipoPos>();
     public DbSet<BodegaUsuarioFila> BodegasUsuario => Set<BodegaUsuarioFila>();
     public DbSet<Usuario> UsuariosMix3 => Set<Usuario>();
     public DbSet<TipoOpcionFila> TiposOpcion => Set<TipoOpcionFila>();
@@ -46,6 +47,7 @@ public class EnsambleCafDbContext(DbContextOptions<EnsambleCafDbContext> options
         modelBuilder.ApplyConfiguration(new UsuarioEntidadConfiguration());
         modelBuilder.ApplyConfiguration(new TipoMovimientoConfiguration());
         modelBuilder.ApplyConfiguration(new OpcionPosConfiguration());
+        modelBuilder.ApplyConfiguration(new OpcionTipoPosConfiguration());
         modelBuilder.ApplyConfiguration(new BodegaUsuarioFilaConfiguration());
         modelBuilder.ApplyConfiguration(new UsuarioConfiguration());
         modelBuilder.ApplyConfiguration(new TipoOpcionFilaConfiguration());

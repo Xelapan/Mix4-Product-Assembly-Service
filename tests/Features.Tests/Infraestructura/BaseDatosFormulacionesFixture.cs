@@ -22,6 +22,11 @@ public sealed class BaseDatosFormulacionesFixture : BaseDatosFixture, IAsyncLife
     /// <summary>Artículo sin ninguna fórmula.</summary>
     public const int ArticuloSinFormula = 80703;
 
+    /// <summary>Artículo activo con un insumo activo y un insumo dado de baja.</summary>
+    public const int ArticuloConInsumoDeBaja = 80704;
+    public const int InsumoActivoDePrueba = 80705;
+    public const int InsumoDeBajaDePrueba = 80706;
+
     public new async Task InitializeAsync()
     {
         await base.InitializeAsync();
@@ -48,7 +53,11 @@ public sealed class BaseDatosFormulacionesFixture : BaseDatosFixture, IAsyncLife
             .SelectMany(f => f.Value.Insumos.Select(i => (IdArticulo: f.Key, Insumo: i)))
             .Select(x => string.Create(CultureInfo.InvariantCulture,
                 $"({x.IdArticulo}, {x.Insumo.IdArticulo}, {Literal(x.Insumo.Nombre)}, {x.Insumo.Cantidad.Valor}, " +
-                $"{x.Insumo.Costo.Valor}, {(x.Insumo.Gasto ? 1 : 0)}, 1, {Datos1053.CantidadReferencia[x.IdArticulo]})"));
+                $"{x.Insumo.Costo.Valor}, {(x.Insumo.Gasto ? 1 : 0)}, 1, {Datos1053.CantidadReferencia[x.IdArticulo]})"))
+            .Concat([
+                $"({ArticuloConInsumoDeBaja}, {InsumoActivoDePrueba}, N'Insumo activo prueba', 2.00000, 1.50000, 0, 1, 1.00000)",
+                $"({ArticuloConInsumoDeBaja}, {InsumoDeBajaDePrueba}, N'Insumo baja prueba', 3.00000, 4.00000, 0, 1, 1.00000)",
+            ]);
 
         return $"""
             CREATE OR ALTER PROCEDURE dbo.Pro_ObtenerFormulacion @IdArticulo int, @Cantidad decimal(18,5)
@@ -74,7 +83,7 @@ public sealed class BaseDatosFormulacionesFixture : BaseDatosFixture, IAsyncLife
             .ToList();
 
         var sql = new StringBuilder();
-        foreach (var id in conFormula.Concat([ArticuloConDosFormulas, ArticuloDeBaja, ArticuloSinFormula]))
+        foreach (var id in conFormula.Concat([ArticuloConDosFormulas, ArticuloDeBaja, ArticuloSinFormula, ArticuloConInsumoDeBaja]))
         {
             sql.AppendLine(string.Create(CultureInfo.InvariantCulture, $"""
                 IF NOT EXISTS (SELECT 1 FROM dbo.Gen_Articulo WHERE IdArticulo = {id})
@@ -83,7 +92,16 @@ public sealed class BaseDatosFormulacionesFixture : BaseDatosFixture, IAsyncLife
                 """));
         }
 
-        foreach (var id in conFormula)
+        sql.AppendLine(string.Create(CultureInfo.InvariantCulture, $"""
+            IF NOT EXISTS (SELECT 1 FROM dbo.Gen_Articulo WHERE IdArticulo = {InsumoActivoDePrueba})
+                INSERT INTO dbo.Gen_Articulo (IdArticulo, Codigo, Nombre, Costo, Precio, Debaja)
+                VALUES ({InsumoActivoDePrueba}, '{InsumoActivoDePrueba}', 'Insumo activo prueba', 1.50, 2.50, NULL);
+            IF NOT EXISTS (SELECT 1 FROM dbo.Gen_Articulo WHERE IdArticulo = {InsumoDeBajaDePrueba})
+                INSERT INTO dbo.Gen_Articulo (IdArticulo, Codigo, Nombre, Costo, Precio, Debaja)
+                VALUES ({InsumoDeBajaDePrueba}, '{InsumoDeBajaDePrueba}', 'Insumo baja prueba', 4.00, 5.00, GETDATE());
+            """));
+
+        foreach (var id in conFormula.Concat([ArticuloConInsumoDeBaja]))
         {
             sql.AppendLine(string.Create(CultureInfo.InvariantCulture, $"""
                 IF NOT EXISTS (SELECT 1 FROM dbo.Pro_Formulacion WHERE IdArticulo = {id})

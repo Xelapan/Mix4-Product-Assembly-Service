@@ -138,4 +138,21 @@ public class FormulacionesTests(BaseDatosFormulacionesFixture fixture) : IClassF
         una.Insumos.ShouldBe(varias.Single().Insumos);
         una.Insumos.ShouldBe(Datos1053.Formulaciones[Datos1053.Tipico].Insumos);
     }
+
+    [Fact]
+    public async Task ObtenerVarias_excluye_insumos_dados_de_baja_en_Gen_Articulo()
+    {
+        var (db, _) = CrearContexto();
+        await using var contexto = db;
+
+        var resultado = await new Formulaciones(db).ObtenerVariasAsync(
+            [new ItemSolicitado(BaseDatosFormulacionesFixture.ArticuloConInsumoDeBaja, new Cantidad(1m))],
+            CancellationToken.None);
+
+        var formulacion = resultado.Single();
+        formulacion.FormulasAutorizadas.ShouldBe(1);
+        formulacion.Insumos.ShouldHaveSingleItem();
+        formulacion.Insumos[0].IdArticulo.ShouldBe(BaseDatosFormulacionesFixture.InsumoActivoDePrueba);
+        formulacion.Insumos[0].Precio.Valor.ShouldBe(2.50000m);
+    }
 }

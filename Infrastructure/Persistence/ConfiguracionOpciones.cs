@@ -30,23 +30,33 @@ public class ConfiguracionOpciones(EnsambleCafDbContext db) : IConfiguracionOpci
 
         var aliasPos = articulo.AliasPos.Trim();
 
-        var tipos = await db.Set<TipoOpcionFila>()
-            .FromSql($"exec Pos_BusquedaOpcion @TipoBusqueda = 1, @idarticulo = {aliasPos}")
-            .AsNoTracking()
-            .ToListAsync(ct);
+        var tipos = await db.ObtenerTiposOpcionAsync(aliasPos, ct);
 
-        var opcionesPorTipo = new Dictionary<string, IReadOnlySet<int>>(StringComparer.OrdinalIgnoreCase);
-
+        var filasPorTipo = new List<(string IdTipo, List<OpcionFila> Opciones)>();
         foreach (var tipo in tipos)
         {
             var idTipo = tipo.IdOpcionTipo.Trim().ToUpperInvariant();
-            var opciones = await db.Set<OpcionFila>()
-                .FromSql($"exec Pos_BusquedaOpcion @TipoBusqueda = 2, @idarticulo = {aliasPos}, @idopciontipo = {tipo.IdOpcionTipo}")
-                .AsNoTracking()
-                .ToListAsync(ct);
+            var opciones = await db.ObtenerOpcionesPorTipoAsync(aliasPos, tipo.IdOpcionTipo, ct);
+            filasPorTipo.Add((idTipo, opciones));
+        }
 
-            var articulosSet = opciones.Select(o => o.IdArticulo).ToHashSet();
-            opcionesPorTipo[idTipo] = articulosSet;
+        var idsOpciones = filasPorTipo.SelectMany(x => x.Opciones).Select(o => o.IdArticulo).Distinct().ToList();
+        var activos = idsOpciones.Count == 0
+            ? []
+            : (await db.Articulos
+                .AsNoTracking()
+                .Where(a => idsOpciones.Contains(a.IdArticulo) && a.Debaja == null)
+                .Select(a => a.IdArticulo)
+                .ToListAsync(ct))
+                .ToHashSet();
+
+        var opcionesPorTipo = new Dictionary<string, IReadOnlySet<int>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (idTipo, opciones) in filasPorTipo)
+        {
+            opcionesPorTipo[idTipo] = opciones
+                .Where(o => activos.Contains(o.IdArticulo))
+                .Select(o => o.IdArticulo)
+                .ToHashSet();
         }
 
         return new ConfiguracionPlatillo(idPlatillo, tieneFormula, opcionesPorTipo);

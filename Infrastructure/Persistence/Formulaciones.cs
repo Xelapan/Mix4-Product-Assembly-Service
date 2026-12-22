@@ -36,12 +36,17 @@ public sealed class Formulaciones(EnsambleCafDbContext db) : IFormulaciones
                 lineasPorItem[item] = await EjecutarProcedimientoAsync(item, ct);
         }
 
-        var precios = await LeerPreciosAsync(
+        var articulosInsumo = await LeerArticulosInsumoAsync(
             lineasPorItem.Values.SelectMany(l => l).Select(l => l.IdItemMP).Distinct().ToList(), ct);
 
         return items
             .Select(item => lineasPorItem.TryGetValue(item, out var lineas)
-                ? new FormulacionArticulo(1, lineas.Select(l => AInsumo(l, precios)).ToList())
+                ? new FormulacionArticulo(
+                    1,
+                    lineas
+                        .Where(l => !articulosInsumo.TryGetValue(l.IdItemMP, out var info) || !info.DeBaja)
+                        .Select(l => AInsumo(l, articulosInsumo))
+                        .ToList())
                 : new FormulacionArticulo(autorizadasPorArticulo.GetValueOrDefault(item.IdArticulo), []))
             .ToList();
     }
@@ -62,20 +67,23 @@ public sealed class Formulaciones(EnsambleCafDbContext db) : IFormulaciones
             .AsNoTracking()
             .ToListAsync(ct);
 
-    private async Task<Dictionary<int, decimal>> LeerPreciosAsync(List<int> idsMateriaPrima, CancellationToken ct) =>
+    private async Task<Dictionary<int, (decimal Precio, bool DeBaja)>> LeerArticulosInsumoAsync(
+        List<int> idsMateriaPrima, CancellationToken ct) =>
         idsMateriaPrima.Count == 0
             ? []
             : await db.Articulos.AsNoTracking()
                 .Where(a => idsMateriaPrima.Contains(a.IdArticulo))
-                .Select(a => new { a.IdArticulo, a.Precio })
-                .ToDictionaryAsync(a => a.IdArticulo, a => a.Precio, ct);
+                .Select(a => new { a.IdArticulo, a.Precio, DeBaja = a.Debaja != null })
+                .ToDictionaryAsync(a => a.IdArticulo, a => (a.Precio, a.DeBaja), ct);
 
-    private static Insumo AInsumo(LineaFormulacion linea, IReadOnlyDictionary<int, decimal> precios) => new(
+    private static Insumo AInsumo(
+        LineaFormulacion linea,
+        IReadOnlyDictionary<int, (decimal Precio, bool DeBaja)> articulosInsumo) => new(
         linea.IdItemMP,
         linea.ItemMp ?? $"Artículo {linea.IdItemMP}",
         new Cantidad(linea.CantidadMP),
         new Monto(linea.Costo),
-        new Monto(precios.GetValueOrDefault(linea.IdItemMP)),
+        new Monto(articulosInsumo.TryGetValue(linea.IdItemMP, out var info) ? info.Precio : 0m),
         linea.Gasto,
         linea.ControlExistencias);
 }
