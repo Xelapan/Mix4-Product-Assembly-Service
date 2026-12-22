@@ -263,4 +263,25 @@ public class CambiarEncabezadoTests : IClassFixture<BaseDatosFixture>
     public async Task CambiarEncabezado_DestinoNoValido_Devuelve422(int idDestino) =>
         (await CambiarDestinoAsync(ConfiguracionDestinos([], [179, 178, 59, 999999]), idDestino))
             .ShouldBe(HttpStatusCode.UnprocessableEntity);
+
+    [Fact]
+    public async Task CambiarEncabezado_MotivoPermitidoYNoPermitidoParaDestino_Responde204y422()
+    {
+        var configuracion = new Dictionary<string, string?>
+        {
+            ["Origen:TiposEntidad:0"] = "4",
+            ["Origen:TiposEntidad:1"] = "5",
+            ["Destinos:179:0"] = "46",
+        };
+        using var factory = new ApiFactory(_fixture, configuracion);
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TokenPruebas.GenerarTokenUsuarioA());
+        var idDoc = await CrearEnsamblePosAsync(client, 59);
+
+        var invalido = await client.PutAsJsonAsync($"/api/ensambles/pos/{idDoc}/encabezado", new { idDestino = 179, idMotivo = 43 });
+        invalido.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+
+        var valido = await client.PutAsJsonAsync($"/api/ensambles/pos/{idDoc}/encabezado", new { idDestino = 179, idMotivo = 46 });
+        valido.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
 }

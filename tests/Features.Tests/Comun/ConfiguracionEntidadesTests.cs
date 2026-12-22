@@ -97,4 +97,22 @@ public class ConfiguracionEntidadesTests
 
         config.EntidadesDestino.ShouldBe([188]);
     }
+
+    [Fact]
+    public void ConfiguracionUnificadaDestinos_HabilitaDestinosYMotivosPorDestinoSinSeccionMotivos()
+    {
+        var json = """{ "Destinos": { "58": [1116], "179": [1134, 1135, 46] } }""";
+        var raiz = new ConfigurationBuilder()
+            .AddJsonStream(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json)))
+            .Build();
+
+        var config = new ConfiguracionEntidades(raiz);
+
+        config.EntidadesDestino.ShouldBe([58, 179]);
+        config.MotivosParaDestino(58).ShouldBe([1116]);
+        config.MotivosParaDestino(179).ShouldBe([1134, 1135, 46]);
+        config.MotivoPermitidoParaDestino(43, 179).ShouldBeFalse();
+        config.MotivoPermitidoParaDestino(46, 179).ShouldBeTrue();
+        config.Motivos.ShouldBe([1116, 1134, 1135, 46]);
+    }
 }

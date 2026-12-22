@@ -10,9 +10,9 @@ public class ObtenerMotivosEndpoint : IFeatureModule
 {
     public void MapRoutes(IEndpointRouteBuilder app)
     {
-        app.MapGet("/catalogos/motivos", async (IMediator mediator, CancellationToken ct) =>
+        app.MapGet("/catalogos/motivos", async (IMediator mediator, CancellationToken ct, bool soloUsados = false, int? idDestino = null) =>
         {
-            var resultado = await mediator.Send(new ObtenerMotivosQuery(), ct);
+            var resultado = await mediator.Send(new ObtenerMotivosQuery(soloUsados, idDestino), ct);
             return Results.Ok(resultado);
         });
     }

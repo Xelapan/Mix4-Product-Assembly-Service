@@ -1,9 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using mix4_product_assembly_service.Common.Configuration;
 using mix4_product_assembly_service.Common.Security;
 using mix4_product_assembly_service.Common.Time;
 using mix4_product_assembly_service.Domain.Calculo;
 using mix4_product_assembly_service.Domain.Calculo.Aplicacion;
+using mix4_product_assembly_service.Domain.Comun;
 using mix4_product_assembly_service.Domain.EnsamblePos;
 using mix4_product_assembly_service.Domain.Model;
 using mix4_product_assembly_service.Domain.Puertos;
@@ -25,6 +27,7 @@ public class AplicadorEnsamble(
     IMovimientosInventario movimientos,
     IRelojGuatemala reloj,
     IOptions<TipoOperacion> tipos,
+    ConfiguracionEntidades entidades,
     EnsambleCafDbContext db)
 {
     public async Task<ResultadoAplicacion> AplicarAsync(
@@ -33,6 +36,10 @@ public class AplicadorEnsamble(
         ensamblePos.VerificarAplicable();
 
         await movimientos.ValidarDestinoAsync(ensamblePos.Destino!.IdEntidad, ensamblePos.IdBodega, ct);
+
+        if (!entidades.MotivoPermitidoParaDestino(ensamblePos.Motivo!.Id, ensamblePos.Destino!.IdEntidad))
+            throw new ReglaNegocioException(
+                $"El motivo {ensamblePos.Motivo.Id} no está permitido para el destino {ensamblePos.Destino.IdEntidad}.");
 
         var idMotivo = ensamblePos.Motivo!.Id;
         var sentidoMotivo = await movimientos.ObtenerSentidoMotivoAsync(idMotivo, ct);

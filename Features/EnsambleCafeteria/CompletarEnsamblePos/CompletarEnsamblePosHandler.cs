@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using mix4_product_assembly_service.Common.Configuration;
 using mix4_product_assembly_service.Common.Security;
 using mix4_product_assembly_service.Common.Time;
 using mix4_product_assembly_service.Domain.Calculo;
@@ -16,6 +17,7 @@ public class CompletarEnsamblePosHandler(
     IResponsables responsables,
     IUsuarioActual usuarioActual,
     IRelojGuatemala reloj,
+    ConfiguracionEntidades entidades,
     EnsambleCafDbContext db) : IRequestHandler<CompletarEnsamblePosCommand, Unit>
 {
     public async Task<Unit> Handle(CompletarEnsamblePosCommand request, CancellationToken ct)
@@ -24,6 +26,10 @@ public class CompletarEnsamblePosHandler(
         ensamblePos.VerificarCompletable();
 
         await movimientos.ValidarDestinoAsync(ensamblePos.Destino!.IdEntidad, ensamblePos.IdBodega, ct);
+
+        if (!entidades.MotivoPermitidoParaDestino(ensamblePos.Motivo!.Id, ensamblePos.Destino!.IdEntidad))
+            throw new ReglaNegocioException(
+                $"El motivo {ensamblePos.Motivo.Id} no está permitido para el destino {ensamblePos.Destino.IdEntidad}.");
 
         var codigo = request.CodigoEmpleado!.Trim();
         var responsable = await responsables.BuscarPorCodigoAsync(codigo, ct)

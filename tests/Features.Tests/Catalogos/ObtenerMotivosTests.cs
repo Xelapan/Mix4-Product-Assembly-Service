@@ -91,4 +91,42 @@ public class ObtenerMotivosTests : IClassFixture<BaseDatosFixture>
         (await MotivosAsync(ConfiguracionMotivos(1129))).Select(m => m.IdMotivo).ShouldBe([1129]);
         (await MotivosAsync(ConfiguracionMotivos())).ShouldBeEmpty();
     }
+
+    [Fact]
+    public async Task ObtenerMotivos_ConSoloUsados_SinEnsamblesCreados_DevuelveVacio()
+    {
+        using var factory = new ApiFactory(_fixture, ConfiguracionMotivos(43, 44, 999999, 46));
+        var client = CrearClienteAutenticado(factory, TokenPruebas.GenerarTokenUsuarioA());
+
+        var response = await client.GetAsync("/api/ensambles/catalogos/motivos?soloUsados=true");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var motivos = await response.Content.ReadFromJsonAsync<List<MotivoDto>>();
+        motivos.ShouldNotBeNull();
+        motivos.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task ObtenerMotivos_ConIdDestino_DevuelveSoloMotivosConfiguradosParaEseDestino()
+    {
+        var configuracion = new Dictionary<string, string?>
+        {
+            ["Origen:TiposEntidad:0"] = "5",
+            ["Motivos:Ids:0"] = "43",
+            ["Destinos:58:0"] = "1116",
+            ["Destinos:188:0"] = "16",
+            ["Destinos:188:1"] = "1129",
+        };
+        using var factory = new ApiFactory(_fixture, configuracion);
+        var client = CrearClienteAutenticado(factory, TokenPruebas.GenerarTokenUsuarioA());
+
+        var de58 = await client.GetFromJsonAsync<List<MotivoDto>>("/api/ensambles/catalogos/motivos?idDestino=58");
+        de58!.Select(m => m.IdMotivo).ShouldBe([1116]);
+
+        var de188 = await client.GetFromJsonAsync<List<MotivoDto>>("/api/ensambles/catalogos/motivos?idDestino=188");
+        de188!.Select(m => m.IdMotivo).ShouldBe([16, 1129]);
+
+        var fallback = await client.GetFromJsonAsync<List<MotivoDto>>("/api/ensambles/catalogos/motivos?idDestino=70373");
+        fallback!.Select(m => m.IdMotivo).ShouldBe([43]);
+    }
 }

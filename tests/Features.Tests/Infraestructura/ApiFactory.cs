@@ -20,7 +20,12 @@ public class ApiFactory(BaseDatosFixture fixture, IReadOnlyDictionary<string, st
         ["Destinos:TiposEntidad:0"] = "4",
         ["Destinos:TiposEntidad:1"] = "5",
         ["Destinos:TiposEntidad:2"] = "19",
-        ["Destinos:TiposEntidad:3"] = "13"
+        ["Destinos:TiposEntidad:3"] = "13",
+        ["Motivos:Ids:0"] = "1116",
+        ["Motivos:Ids:1"] = "16",
+        ["Motivos:Ids:2"] = "1129",
+        ["Motivos:Ids:3"] = "46",
+        ["Motivos:Ids:4"] = "43"
     };
 
     public BaseDatosFixture Fixture { get; } = fixture;

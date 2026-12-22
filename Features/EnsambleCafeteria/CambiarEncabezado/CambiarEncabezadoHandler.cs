@@ -38,7 +38,8 @@ public class CambiarEncabezadoHandler(
         if (request.IdMotivo.HasValue)
         {
             var idMotivo = request.IdMotivo.Value;
-            var nombre = entidades.Motivos.Contains(idMotivo)
+            var permitido = entidades.MotivoPermitidoParaDestino(idMotivo, request.IdDestino);
+            var nombre = permitido
                 ? await db.TiposMovimiento
                     .AsNoTracking()
                     .Where(t => t.IdTipoMov == idMotivo && t.Debaja == null)
@@ -47,7 +48,9 @@ public class CambiarEncabezadoHandler(
                 : null;
 
             motivo = nombre is null
-                ? throw new ReglaNegocioException($"El motivo {idMotivo} no es válido o no está permitido.")
+                ? throw new ReglaNegocioException(request.IdDestino.HasValue
+                    ? $"El motivo {idMotivo} no está permitido para el destino {request.IdDestino.Value}."
+                    : $"El motivo {idMotivo} no es válido o no está permitido.")
                 : Motivo.De(idMotivo, nombre);
         }
 
